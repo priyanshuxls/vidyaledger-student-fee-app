@@ -1,1 +1,1 @@
-# VidyaLedger FastAPI Backend
+# EduPal FastAPI Backend

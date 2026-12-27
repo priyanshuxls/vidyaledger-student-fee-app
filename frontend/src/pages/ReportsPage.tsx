@@ -31,7 +31,7 @@ export function ReportsPage({
       notify('No rows available to export', 'error');
       return;
     }
-    downloadCSV(`vidyaledger-${tab}.csv`, rows);
+    downloadCSV(`edupal-${tab}.csv`, rows);
     notify(`Exported ${rows.length} rows to CSV`);
   };
 

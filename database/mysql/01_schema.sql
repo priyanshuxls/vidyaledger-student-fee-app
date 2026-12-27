@@ -1,4 +1,4 @@
--- VidyaLedger: Production MySQL 8+ Relational Schema (3NF)
+-- EduPal: Production MySQL 8+ Relational Schema (3NF)
 -- Database: student_fee_db
 
 CREATE DATABASE IF NOT EXISTS student_fee_db

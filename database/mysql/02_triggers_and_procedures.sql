@@ -1,4 +1,4 @@
--- VidyaLedger: Stored Procedures & Triggers (MySQL 8+)
+-- EduPal: Stored Procedures & Triggers (MySQL 8+)
 USE student_fee_db;
 
 DELIMITER $$

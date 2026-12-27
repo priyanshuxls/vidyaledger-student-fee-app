@@ -77,7 +77,7 @@ export default function App() {
     async (preferId?: string) => {
       const list = await apiRequest<School[]>('/api/schools');
       setSchools(list);
-      const saved = window.localStorage.getItem('vidyaledger_school_id') || '';
+      const saved = window.localStorage.getItem('edupal_school_id') || '';
       const target =
         (preferId && list.find((s) => s.id === preferId)?.id) ||
         (saved && list.find((s) => s.id === saved)?.id) ||
@@ -86,7 +86,7 @@ export default function App() {
       if (target) {
         setActiveSchoolState(target);
         setActiveSchoolId(target);
-        window.localStorage.setItem('vidyaledger_school_id', target);
+        window.localStorage.setItem('edupal_school_id', target);
         await loadTerms(target);
       }
     },
@@ -122,7 +122,7 @@ export default function App() {
 
   const handleSelectSchool = async (id: string) => {
     setActiveSchoolState(id);
-    window.localStorage.setItem('vidyaledger_school_id', id);
+    window.localStorage.setItem('edupal_school_id', id);
     await loadTerms(id);
     const chosen = schools.find((s) => s.id === id);
     if (chosen) notify(`Switched to ${chosen.name} (${chosen.schoolCode})`);
@@ -188,11 +188,11 @@ export default function App() {
 
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="brand">
-          <div className="brand-mark">
-            <GraduationCap size={20} strokeWidth={2.2} />
+          <div className="brand-mark" style={{ background: 'transparent', padding: 0, overflow: 'hidden' }}>
+            <img src="/edupal-logo.jpg" alt="EduPal logo" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', borderRadius: 10 }} />
           </div>
           <div>
-            <div className="brand-title">VidyaLedger</div>
+            <div className="brand-title">EduPal</div>
             <div className="brand-sub">Multi-School Fee Suite</div>
           </div>
           <button
@@ -355,6 +355,10 @@ export default function App() {
           ) : !profile ? (
             <div className="welcome-wrap">
               <section className="welcome-hero">
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
+                  <img src="/edupal-logo.jpg" alt="EduPal" style={{ width: 48, height: 48, borderRadius: 12, objectFit: 'cover' }} />
+                  <span style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.03em' }}>EduPal</span>
+                </div>
                 <h1>Manage multiple schools, unique School IDs, student enrollments, and fee receipts in one clear ledger.</h1>
                 <p>
                   Create dedicated School IDs for each campus (CBSE, ICSE, State Board, or University), isolate student and fee ledgers per school,

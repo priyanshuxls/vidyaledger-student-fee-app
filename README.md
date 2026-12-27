@@ -1,8 +1,10 @@
-# VidyaLedger — Student Management & Fee Reporting Platform
+<p align="center"><img src="docs/edupal-logo.jpg" width="96" alt="EduPal Logo"/></p>
+
+# EduPal — Student Management & Fee Reporting Platform
 
 A production-oriented full-stack web application and relational database showcase for managing **students, departments, academic terms, courses, enrollments, INR tuition invoices, UPI/NEFT/Card receipts, overdue aging reports, and role-based access control**.
 
-**Live Demo:** https://vidyaledger-664229179067.asia-south1.run.app
+**Live Demo:** https://edupal-664229179067.asia-south1.run.app
 
 ---
 
@@ -78,7 +80,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 export GOOGLE_CLOUD_PROJECT=your-project-id
-export FIRESTORE_DATABASE_ID=vidyaledger-db
+export FIRESTORE_DATABASE_ID=edupal-db
 python3 server.py
 ```
 Open `http://localhost:8080`.

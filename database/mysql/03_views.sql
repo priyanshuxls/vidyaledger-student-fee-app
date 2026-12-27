@@ -1,4 +1,4 @@
--- VidyaLedger: Reporting Views (MySQL 8+)
+-- EduPal: Reporting Views (MySQL 8+)
 USE student_fee_db;
 
 CREATE OR REPLACE VIEW vw_student_directory AS

@@ -1,6 +1,6 @@
 # Entity-Relationship Diagram
 
-This Crow's Foot ER diagram models the normalized (3NF) relational schema for **VidyaLedger — Student Management & Fee Reporting Database**.
+This Crow's Foot ER diagram models the normalized (3NF) relational schema for **EduPal — Student Management & Fee Reporting Database**.
 
 ```mermaid
 erDiagram

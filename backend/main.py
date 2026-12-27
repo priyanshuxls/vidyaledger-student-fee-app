@@ -47,7 +47,7 @@ from .seed import seed_sample_data
 ROOT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
 
-app = FastAPI(title="VidyaLedger API", version="2.0.0")
+app = FastAPI(title="EduPal API", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -123,7 +123,7 @@ def _school_docs_map(collection_name: str, school_id: str) -> dict[str, dict]:
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "vidyaledger"}
+    return {"status": "ok", "service": "edupal"}
 
 
 @app.get("/api/me")
@@ -1506,4 +1506,4 @@ def serve_spa(full_path: str):
     index_file = FRONTEND_DIST / "index.html"
     if index_file.exists():
         return FileResponse(str(index_file))
-    return JSONResponse(status_code=200, content={"status": "VidyaLedger API running. Frontend build missing."})
+    return JSONResponse(status_code=200, content={"status": "EduPal API running. Frontend build missing."})

@@ -1,4 +1,4 @@
--- VidyaLedger: Sample Indian Dataset & Analytical Reporting Queries
+-- EduPal: Sample Indian Dataset & Analytical Reporting Queries
 -- Run after 01_schema.sql, 02_triggers_and_procedures.sql, and 03_views.sql
 USE student_fee_db;
 
