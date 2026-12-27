@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Authenticated application user and server-assigned RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID", "maxLength": 128 },
+        "email": { "type": "string", "description": "User email address", "maxLength": 200 },
+        "displayName": { "type": "string", "description": "Display name", "maxLength": 120 },
+        "photoURL": { "type": "string", "description": "Optional avatar URL", "maxLength": 500 },
+        "role": { "type": "string", "description": "Role: admin, accountant, or viewer", "pattern": "^(admin|accountant|viewer)$" },
+        "createdAt": { "type": "string", "description": "ISO timestamp" },
+        "updatedAt": { "type": "string", "description": "ISO timestamp" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "SystemMeta": {
+      "title": "System Metadata",
+      "description": "Server-only bootstrap state for first-admin assignment and sample data flag.",
+      "type": "object",
+      "properties": {
+        "firstAdminUid": { "type": "string", "maxLength": 128 },
+        "seeded": { "type": "boolean" },
+        "seededAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["seeded"]
+    },
+    "Department": {
+      "title": "Department",
+      "description": "Academic department owning courses and students.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 16, "pattern": "^[A-Z0-9_-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "headName": { "type": "string", "maxLength": 120 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["code", "name", "isActive", "createdAt"]
+    },
+    "AcademicTerm": {
+      "title": "Academic Term",
+      "description": "Semester or cohort period with fee due date.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "startDate": { "type": "string", "maxLength": 10 },
+        "endDate": { "type": "string", "maxLength": 10 },
+        "feeDueDate": { "type": "string", "maxLength": 10 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["code", "name", "startDate", "endDate", "feeDueDate", "isActive", "createdAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Course offering with tuition fee in INR and seat capacity.",
+      "type": "object",
+      "properties": {
+        "courseCode": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9-]+$" },
+        "title": { "type": "string", "maxLength": 150 },
+        "departmentId": { "type": "string", "maxLength": 64 },
+        "credits": { "type": "number" },
+        "tuitionFee": { "type": "number" },
+        "maxCapacity": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["courseCode", "title", "departmentId", "credits", "tuitionFee", "maxCapacity", "isActive", "createdAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student record with unique code and email.",
+      "type": "object",
+      "properties": {
+        "studentCode": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9-]+$" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "city": { "type": "string", "maxLength": 80 },
+        "dob": { "type": "string", "maxLength": 10 },
+        "departmentId": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "pattern": "^(ACTIVE|GRADUATED|SUSPENDED|WITHDRAWN)$" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["studentCode", "fullName", "email", "departmentId", "status", "createdAt", "updatedAt"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Student enrollment in a course for a specific academic term.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "maxLength": 64 },
+        "courseId": { "type": "string", "maxLength": 64 },
+        "termId": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "pattern": "^(ENROLLED|COMPLETED|DROPPED|WAITLISTED)$" },
+        "enrolledAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["studentId", "courseId", "termId", "status", "enrolledAt", "updatedAt"]
+    },
+    "FeeInvoice": {
+      "title": "Fee Invoice",
+      "description": "Student fee invoice linked to an enrollment with INR billing breakdown.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "maxLength": 32 },
+        "enrollmentId": { "type": "string", "maxLength": 64 },
+        "studentId": { "type": "string", "maxLength": 64 },
+        "courseId": { "type": "string", "maxLength": 64 },
+        "termId": { "type": "string", "maxLength": 64 },
+        "baseAmount": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "balanceDue": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "pattern": "^(PENDING|PARTIAL|PAID|OVERDUE|CANCELLED)$" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["invoiceNumber", "enrollmentId", "studentId", "courseId", "termId", "baseAmount", "discountAmount", "taxAmount", "totalAmount", "amountPaid", "balanceDue", "dueDate", "status", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Immutable payment receipt linked to a fee invoice.",
+      "type": "object",
+      "properties": {
+        "receiptNumber": { "type": "string", "maxLength": 32 },
+        "invoiceId": { "type": "string", "maxLength": 64 },
+        "studentId": { "type": "string", "maxLength": 64 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "pattern": "^(UPI|CARD|BANK_TRANSFER|CASH|CHEQUE)$" },
+        "transactionRef": { "type": "string", "maxLength": 80 },
+        "paymentStatus": { "type": "string", "pattern": "^(SUCCESS|FAILED|REFUNDED)$" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "paidAt": { "type": "string", "maxLength": 64 },
+        "recordedBy": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["receiptNumber", "invoiceId", "studentId", "amount", "paymentMethod", "paymentStatus", "paidAt", "recordedBy"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Append-only operational audit record for financial and student changes.",
+      "type": "object",
+      "properties": {
+        "entityType": { "type": "string", "maxLength": 40 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 40 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["entityType", "entityId", "action", "summary", "actorUid", "actorEmail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Server-managed user profiles and RBAC roles."
+    },
+    "/system_meta/{docId}": {
+      "schema": "SystemMeta",
+      "description": "Internal bootstrap metadata (server-only)."
+    },
+    "/departments/{deptId}": {
+      "schema": "Department",
+      "description": "Academic departments (server-managed writes)."
+    },
+    "/academic_terms/{termId}": {
+      "schema": "AcademicTerm",
+      "description": "Academic terms/semesters (server-managed writes)."
+    },
+    "/courses/{courseId}": {
+      "schema": "Course",
+      "description": "Course catalog and capacity (server-managed writes)."
+    },
+    "/students/{studentId}": {
+      "schema": "Student",
+      "description": "Student master records (server-managed writes)."
+    },
+    "/enrollments/{enrollmentId}": {
+      "schema": "Enrollment",
+      "description": "Course enrollments (server-managed writes)."
+    },
+    "/fee_invoices/{invoiceId}": {
+      "schema": "FeeInvoice",
+      "description": "Student fee invoices (server-managed writes)."
+    },
+    "/payments/{paymentId}": {
+      "schema": "Payment",
+      "description": "Immutable payment receipts (server-managed writes)."
+    },
+    "/audit_logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Append-only audit trail (admin/accountant read, server-only write)."
+    }
+  }
+}

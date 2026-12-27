@@ -1,0 +1,20 @@
+# Dependencies & Build Outputs
+node_modules/
+frontend/node_modules/
+frontend/dist/
+vendor/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets & Environment-Specific Config
+.env
+.env.*
+!.env.example
+firebase-applet-config.json
+.firebaserc
+
+# Logs & OS Files
+*.log
+.DS_Store
