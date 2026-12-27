@@ -3,13 +3,14 @@ import { X } from 'lucide-react';
 
 interface ModalProps {
   title: string;
+  icon?: React.ReactNode;
   onClose: () => void;
   wide?: boolean;
   children: React.ReactNode;
   footer?: React.ReactNode;
 }
 
-export function Modal({ title, onClose, wide, children, footer }: ModalProps) {
+export function Modal({ title, icon, onClose, wide, children, footer }: ModalProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -25,7 +26,10 @@ export function Modal({ title, onClose, wide, children, footer }: ModalProps) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h3 className="modal-title">{title}</h3>
+          <h3 className="modal-title">
+            {icon}
+            {title}
+          </h3>
           <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close modal">
             <X size={16} />
           </button>

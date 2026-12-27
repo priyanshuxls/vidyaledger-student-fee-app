@@ -2,7 +2,7 @@
   "entities": {
     "User": {
       "title": "User Profile",
-      "description": "Authenticated application user and server-assigned RBAC role.",
+      "description": "Authenticated application user and server-assigned RBAC role with school assignments.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "description": "Firebase Auth UID", "maxLength": 128 },
@@ -10,10 +10,33 @@
         "displayName": { "type": "string", "description": "Display name", "maxLength": 120 },
         "photoURL": { "type": "string", "description": "Optional avatar URL", "maxLength": 500 },
         "role": { "type": "string", "description": "Role: admin, accountant, or viewer", "pattern": "^(admin|accountant|viewer)$" },
+        "schoolIds": { "type": "array", "description": "Assigned school IDs or ['*'] for all schools" },
         "createdAt": { "type": "string", "description": "ISO timestamp" },
         "updatedAt": { "type": "string", "description": "ISO timestamp" }
       },
       "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "School": {
+      "title": "School",
+      "description": "Registered school tenant with unique School ID and receipt metadata.",
+      "type": "object",
+      "properties": {
+        "schoolCode": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9-]+$" },
+        "name": { "type": "string", "maxLength": 160 },
+        "board": { "type": "string", "pattern": "^(CBSE|ICSE|STATE_BOARD|IB|UNIVERSITY|OTHER)$" },
+        "affiliationNo": { "type": "string", "maxLength": 40 },
+        "principalName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "address": { "type": "string", "maxLength": 240 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "academicYear": { "type": "string", "maxLength": 16 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["schoolCode", "name", "board", "academicYear", "isActive", "createdAt", "updatedAt"]
     },
     "SystemMeta": {
       "title": "System Metadata",
@@ -196,9 +219,13 @@
       "schema": "Payment",
       "description": "Immutable payment receipts (server-managed writes)."
     },
+    "/schools/{schoolId}": {
+      "schema": "School",
+      "description": "Registered schools and unique School IDs (server-only read/write)."
+    },
     "/audit_logs/{logId}": {
       "schema": "AuditLog",
-      "description": "Append-only audit trail (admin/accountant read, server-only write)."
+      "description": "Append-only audit trail (server-only read/write)."
     }
   }
 }

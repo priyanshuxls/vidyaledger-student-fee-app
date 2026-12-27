@@ -1,5 +1,15 @@
 import { auth } from './firebase';
 
+let activeSchoolId = '';
+
+export function setActiveSchoolId(id: string) {
+  activeSchoolId = id;
+}
+
+export function getActiveSchoolId(): string {
+  return activeSchoolId;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -20,6 +30,9 @@ export async function apiRequest<T>(
   if (user) {
     const token = await user.getIdToken();
     headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (activeSchoolId) {
+    headers['X-School-Id'] = activeSchoolId;
   }
   const res = await fetch(path, { ...options, headers });
   if (!res.ok) {

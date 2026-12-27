@@ -3,7 +3,10 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   PieChart, Pie, Cell, Legend,
 } from 'recharts';
-import { Users, IndianRupee, AlertTriangle, TrendingUp } from 'lucide-react';
+import {
+  Users, IndianRupee, AlertTriangle, TrendingUp, BarChart3, Clock, PieChart as PieIcon,
+  BookOpen, Receipt, ArrowRight, Loader2,
+} from 'lucide-react';
 import { apiRequest } from '../api';
 import { formatDate, formatINR, formatINRCompact } from '../format';
 import { DashboardData } from '../types';
@@ -32,7 +35,14 @@ export function DashboardPage({
       .finally(() => setLoading(false));
   }, [selectedTerm]);
 
-  if (loading) return <div className="empty-state">Loading financial overview...</div>;
+  if (loading) {
+    return (
+      <div className="empty-state">
+        <Loader2 size={20} />
+        Loading financial overview...
+      </div>
+    );
+  }
   if (error) return <div className="alert-banner error">{error}</div>;
   if (!data) return null;
 
@@ -40,20 +50,21 @@ export function DashboardPage({
 
   return (
     <div>
-      <div className="kpi-grid">
-        <div className="kpi-card">
+      {/* Single outer KPI strip with hairline dividers (no individual nested cards) */}
+      <div className="kpi-strip">
+        <div className="kpi-cell">
           <div className="kpi-top">
             <span>Total Collected</span>
-            <span className="kpi-icon"><IndianRupee size={16} /></span>
+            <span className="kpi-icon-plain"><IndianRupee size={17} strokeWidth={2.1} /></span>
           </div>
           <div className="kpi-value">{formatINRCompact(kpis.totalCollected)}</div>
           <div className="kpi-foot">{formatINR(kpis.totalCollected)} of {formatINR(kpis.totalBilled)} billed</div>
         </div>
 
-        <div className="kpi-card">
+        <div className="kpi-cell">
           <div className="kpi-top">
             <span>Outstanding Fees</span>
-            <span className="kpi-icon danger"><AlertTriangle size={16} /></span>
+            <span className="kpi-icon-plain danger"><AlertTriangle size={17} strokeWidth={2.1} /></span>
           </div>
           <div className="kpi-value" style={{ color: kpis.totalOutstanding > 0 ? 'var(--danger)' : 'var(--text)' }}>
             {formatINRCompact(kpis.totalOutstanding)}
@@ -61,59 +72,69 @@ export function DashboardPage({
           <div className="kpi-foot">{kpis.overdueCount} overdue invoices ({formatINRCompact(kpis.overdueAmount)})</div>
         </div>
 
-        <div className="kpi-card">
+        <div className="kpi-cell">
           <div className="kpi-top">
             <span>Collection Rate</span>
-            <span className="kpi-icon"><TrendingUp size={16} /></span>
+            <span className="kpi-icon-plain"><TrendingUp size={17} strokeWidth={2.1} /></span>
           </div>
           <div className="kpi-value">{kpis.collectionRate}%</div>
           <div className="kpi-foot">Across {kpis.totalEnrollments} active enrollments</div>
         </div>
 
-        <div className="kpi-card">
+        <div className="kpi-cell">
           <div className="kpi-top">
             <span>Active Students</span>
-            <span className="kpi-icon warning"><Users size={16} /></span>
+            <span className="kpi-icon-plain warning"><Users size={17} strokeWidth={2.1} /></span>
           </div>
           <div className="kpi-value">{kpis.activeStudents}</div>
-          <div className="kpi-foot">{kpis.totalStudents} total · {kpis.activeCourses} courses offered</div>
+          <div className="kpi-foot">{kpis.totalStudents} total · {kpis.activeCourses} classes offered</div>
         </div>
       </div>
 
       <div className="grid-2">
-        <div className="card">
-          <div className="card-header">
+        <div className="panel">
+          <div className="panel-header">
             <div>
-              <div className="card-title">Fee Revenue by Department</div>
-              <div className="card-subtitle">Collected vs. outstanding balance (₹ INR)</div>
+              <div className="panel-title">
+                <BarChart3 size={16} color="#0f766e" />
+                Fee Revenue by Wing
+              </div>
+              <div className="panel-subtitle">Collected vs. outstanding balance (₹ INR)</div>
             </div>
           </div>
-          <div className="card-body" style={{ height: 280 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.departmentRevenue} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e6" vertical={false} />
-                <XAxis dataKey="code" tick={{ fontSize: 12, fill: '#475569' }} />
-                <YAxis tickFormatter={(v) => formatINRCompact(v)} tick={{ fontSize: 11, fill: '#64748b' }} width={64} />
-                <Tooltip formatter={(val: number) => formatINR(val)} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="collected" name="Collected" fill="#0f766e" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="outstanding" name="Outstanding" fill="#e11d48" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="panel-body" style={{ height: 276 }}>
+            {data.departmentRevenue.length ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.departmentRevenue} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e3e9e7" vertical={false} />
+                  <XAxis dataKey="code" tick={{ fontSize: 12, fill: '#475569' }} />
+                  <YAxis tickFormatter={(v) => formatINRCompact(v)} tick={{ fontSize: 11, fill: '#64748b' }} width={64} />
+                  <Tooltip formatter={(val: number) => formatINR(val)} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar dataKey="collected" name="Collected" fill="#0f766e" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="outstanding" name="Outstanding" fill="#e11d48" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="empty-state">No invoices billed yet for this school.</div>
+            )}
           </div>
         </div>
 
-        <div className="card">
-          <div className="card-header">
+        <div className="panel">
+          <div className="panel-header">
             <div>
-              <div className="card-title">Outstanding Fees Aging</div>
-              <div className="card-subtitle">Unpaid balances grouped by days past due</div>
+              <div className="panel-title">
+                <Clock size={16} color="#d97706" />
+                Outstanding Fees Aging
+              </div>
+              <div className="panel-subtitle">Unpaid balances grouped by days past due</div>
             </div>
           </div>
-          <div className="card-body" style={{ height: 280 }}>
+          <div className="panel-body" style={{ height: 276 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.aging} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8e6" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e3e9e7" vertical={false} />
                 <XAxis dataKey="bucket" tick={{ fontSize: 12, fill: '#475569' }} />
                 <YAxis tickFormatter={(v) => formatINRCompact(v)} tick={{ fontSize: 11, fill: '#64748b' }} width={64} />
                 <Tooltip formatter={(val: number) => formatINR(val)} />
@@ -125,14 +146,17 @@ export function DashboardPage({
       </div>
 
       <div className="grid-2">
-        <div className="card">
-          <div className="card-header">
+        <div className="panel">
+          <div className="panel-header">
             <div>
-              <div className="card-title">Collections by Payment Mode</div>
-              <div className="card-subtitle">Successful receipts breakdown</div>
+              <div className="panel-title">
+                <PieIcon size={16} color="#0f766e" />
+                Collections by Payment Mode
+              </div>
+              <div className="panel-subtitle">Successful fee receipts breakdown</div>
             </div>
           </div>
-          <div className="card-body" style={{ height: 260 }}>
+          <div className="panel-body" style={{ height: 260 }}>
             {data.paymentMethods.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -143,7 +167,7 @@ export function DashboardPage({
                     cx="50%"
                     cy="50%"
                     innerRadius={56}
-                    outerRadius={90}
+                    outerRadius={88}
                     paddingAngle={2}
                   >
                     {data.paymentMethods.map((entry, idx) => (
@@ -160,17 +184,20 @@ export function DashboardPage({
           </div>
         </div>
 
-        <div className="card">
-          <div className="card-header">
+        <div className="panel">
+          <div className="panel-header">
             <div>
-              <div className="card-title">Course Seat Utilization</div>
-              <div className="card-subtitle">Enrollment vs. maximum capacity</div>
+              <div className="panel-title">
+                <BookOpen size={16} color="#0f766e" />
+                Class Seat Utilization
+              </div>
+              <div className="panel-subtitle">Enrollment vs. maximum capacity</div>
             </div>
             <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('courses')}>
-              View all
+              View all <ArrowRight size={13} />
             </button>
           </div>
-          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {data.courseFill.map((c) => (
               <div key={c.id}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 4 }}>
@@ -190,18 +217,24 @@ export function DashboardPage({
                 </div>
               </div>
             ))}
+            {!data.courseFill.length && (
+              <div className="empty-state">No classes added yet for this school.</div>
+            )}
           </div>
         </div>
       </div>
 
-      <div className="card">
-        <div className="card-header">
+      <div className="panel">
+        <div className="panel-header">
           <div>
-            <div className="card-title">Recent Fee Receipts</div>
-            <div className="card-subtitle">Latest recorded transactions</div>
+            <div className="panel-title">
+              <Receipt size={16} color="#0f766e" />
+              Recent Fee Receipts
+            </div>
+            <div className="panel-subtitle">Latest recorded transactions for this school</div>
           </div>
           <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('fees')}>
-            Manage Fees
+            Manage Fees <ArrowRight size={13} />
           </button>
         </div>
         <div className="table-wrap">
@@ -233,7 +266,7 @@ export function DashboardPage({
                 </tr>
               ))}
               {!data.recentPayments.length && (
-                <tr><td colSpan={7} className="empty-state">No recent payments.</td></tr>
+                <tr><td colSpan={7} className="empty-state">No recent payments recorded.</td></tr>
               )}
             </tbody>
           </table>

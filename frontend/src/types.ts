@@ -1,4 +1,26 @@
 export type Role = 'admin' | 'accountant' | 'viewer';
+export type SchoolBoard = 'CBSE' | 'ICSE' | 'STATE_BOARD' | 'IB' | 'UNIVERSITY' | 'OTHER';
+
+export interface School {
+  id: string;
+  schoolCode: string;
+  name: string;
+  board: SchoolBoard;
+  affiliationNo?: string;
+  principalName?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  academicYear: string;
+  isActive: boolean;
+  studentCount?: number;
+  courseCount?: number;
+  totalCollected?: number;
+  totalOutstanding?: number;
+  createdAt?: string;
+}
 
 export interface UserProfile {
   uid: string;
@@ -6,12 +28,14 @@ export interface UserProfile {
   displayName: string;
   photoURL?: string;
   role: Role;
+  schoolIds?: string[];
   createdAt: string;
   updatedAt: string;
 }
 
 export interface Department {
   id: string;
+  schoolId?: string;
   code: string;
   name: string;
   headName?: string;
@@ -20,6 +44,7 @@ export interface Department {
 
 export interface AcademicTerm {
   id: string;
+  schoolId?: string;
   code: string;
   name: string;
   startDate: string;
@@ -30,6 +55,7 @@ export interface AcademicTerm {
 
 export interface Course {
   id: string;
+  schoolId?: string;
   courseCode: string;
   title: string;
   departmentId: string;
@@ -45,6 +71,7 @@ export interface Course {
 
 export interface Student {
   id: string;
+  schoolId?: string;
   studentCode: string;
   fullName: string;
   email: string;
@@ -63,6 +90,7 @@ export interface Student {
 
 export interface Enrollment {
   id: string;
+  schoolId?: string;
   studentId: string;
   courseId: string;
   termId: string;
@@ -77,6 +105,7 @@ export interface Enrollment {
 
 export interface FeeInvoice {
   id: string;
+  schoolId?: string;
   invoiceNumber: string;
   enrollmentId: string;
   studentId: string;
@@ -104,6 +133,7 @@ export interface FeeInvoice {
 
 export interface Payment {
   id: string;
+  schoolId?: string;
   receiptNumber: string;
   invoiceId: string;
   studentId: string;
@@ -125,6 +155,7 @@ export interface Payment {
 
 export interface AuditLog {
   id: string;
+  schoolId?: string;
   entityType: string;
   entityId: string;
   action: string;

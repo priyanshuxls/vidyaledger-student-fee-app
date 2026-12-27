@@ -43,7 +43,7 @@ export function ReportsPage({
             Outstanding Fees
           </button>
           <button className={`tab ${tab === 'course-enrollment' ? 'active' : ''}`} onClick={() => setTab('course-enrollment')}>
-            Course Enrollment
+            Class Enrollment
           </button>
           <button className={`tab ${tab === 'payments' ? 'active' : ''}`} onClick={() => setTab('payments')}>
             Payment History
@@ -58,7 +58,7 @@ export function ReportsPage({
         </button>
       </div>
 
-      <div className="card">
+      <div className="panel">
         <div className="table-wrap">
           {loading ? (
             <div className="empty-state">Generating report...</div>

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -10,6 +10,41 @@ EnrollmentStatus = Literal["ENROLLED", "COMPLETED", "DROPPED", "WAITLISTED"]
 InvoiceStatus = Literal["PENDING", "PARTIAL", "PAID", "OVERDUE", "CANCELLED"]
 PaymentMethod = Literal["UPI", "CARD", "BANK_TRANSFER", "CASH", "CHEQUE"]
 PaymentStatus = Literal["SUCCESS", "FAILED", "REFUNDED"]
+SchoolBoard = Literal["CBSE", "ICSE", "STATE_BOARD", "IB", "UNIVERSITY", "OTHER"]
+
+
+class SchoolCreate(BaseModel):
+    schoolCode: str = Field(min_length=3, max_length=24, pattern=r"^[A-Z0-9-]+$")
+    name: str = Field(min_length=2, max_length=160)
+    board: SchoolBoard = "CBSE"
+    affiliationNo: str = Field(default="", max_length=40)
+    principalName: str = Field(default="", max_length=120)
+    email: str = Field(default="", max_length=200)
+    phone: str = Field(default="", max_length=24)
+    address: str = Field(default="", max_length=240)
+    city: str = Field(default="", max_length=80)
+    state: str = Field(default="", max_length=80)
+    academicYear: str = Field(default="2026-27", max_length=16)
+    seedSampleData: bool = True
+
+    @field_validator("schoolCode", mode="before")
+    @classmethod
+    def upper_code(cls, v: str) -> str:
+        return str(v).strip().upper()
+
+
+class SchoolUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=160)
+    board: Optional[SchoolBoard] = None
+    affiliationNo: Optional[str] = Field(default=None, max_length=40)
+    principalName: Optional[str] = Field(default=None, max_length=120)
+    email: Optional[str] = Field(default=None, max_length=200)
+    phone: Optional[str] = Field(default=None, max_length=24)
+    address: Optional[str] = Field(default=None, max_length=240)
+    city: Optional[str] = Field(default=None, max_length=80)
+    state: Optional[str] = Field(default=None, max_length=80)
+    academicYear: Optional[str] = Field(default=None, max_length=16)
+    isActive: Optional[bool] = None
 
 
 class DepartmentCreate(BaseModel):
@@ -143,3 +178,4 @@ class PaymentRefund(BaseModel):
 
 class RoleUpdate(BaseModel):
     role: RoleType
+    schoolIds: Optional[List[str]] = None

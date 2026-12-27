@@ -1,28 +1,23 @@
 rules_version = '2';
 
 // Assumed Data Model (all writes performed exclusively by the authenticated Python FastAPI backend via Admin SDK):
-// - users/{userId}: { uid: string, email: string, displayName: string, photoURL: string, role: 'admin'|'accountant'|'viewer', createdAt: string, updatedAt: string }
+// - users/{userId}: { uid: string, email: string, displayName: string, photoURL: string, role: 'admin'|'accountant'|'viewer', schoolIds: list<string>, createdAt: string, updatedAt: string }
 // - system_meta/{docId}: { firstAdminUid: string, seeded: bool, seededAt: string } (internal server state)
-// - departments/{deptId}: { code: string, name: string, headName: string, isActive: bool, createdAt: string }
-// - academic_terms/{termId}: { code: string, name: string, startDate: string, endDate: string, feeDueDate: string, isActive: bool, createdAt: string }
-// - courses/{courseId}: { courseCode: string, title: string, departmentId: string, credits: number, tuitionFee: number, maxCapacity: number, isActive: bool, createdAt: string }
-// - students/{studentId}: { studentCode: string, fullName: string, email: string, phone: string, city: string, dob: string, departmentId: string, status: string, createdAt: string, updatedAt: string }
-// - enrollments/{enrollmentId}: { studentId: string, courseId: string, termId: string, status: string, enrolledAt: string, updatedAt: string }
-// - fee_invoices/{invoiceId}: { invoiceNumber: string, enrollmentId: string, studentId: string, courseId: string, termId: string, baseAmount: number, discountAmount: number, taxAmount: number, totalAmount: number, amountPaid: number, balanceDue: number, dueDate: string, status: string, createdAt: string, updatedAt: string }
-// - payments/{paymentId}: { receiptNumber: string, invoiceId: string, studentId: string, amount: number, paymentMethod: string, transactionRef: string, paymentStatus: string, notes: string, paidAt: string, recordedBy: string }
-// - audit_logs/{logId}: { entityType: string, entityId: string, action: string, summary: string, actorUid: string, actorEmail: string, createdAt: string }
+// - schools/{schoolId}: { schoolCode: string, name: string, board: string, affiliationNo: string, principalName: string, email: string, phone: string, address: string, city: string, state: string, academicYear: string, isActive: bool, createdAt: string, updatedAt: string, createdBy: string }
+// - departments/{deptId}: { schoolId: string, code: string, name: string, headName: string, isActive: bool, createdAt: string }
+// - academic_terms/{termId}: { schoolId: string, code: string, name: string, startDate: string, endDate: string, feeDueDate: string, isActive: bool, createdAt: string }
+// - courses/{courseId}: { schoolId: string, courseCode: string, title: string, departmentId: string, credits: number, tuitionFee: number, maxCapacity: number, isActive: bool, createdAt: string }
+// - students/{studentId}: { schoolId: string, studentCode: string, fullName: string, email: string, phone: string, city: string, dob: string, departmentId: string, status: string, createdAt: string, updatedAt: string }
+// - enrollments/{enrollmentId}: { schoolId: string, studentId: string, courseId: string, termId: string, status: string, enrolledAt: string, updatedAt: string }
+// - fee_invoices/{invoiceId}: { schoolId: string, invoiceNumber: string, enrollmentId: string, studentId: string, courseId: string, termId: string, baseAmount: number, discountAmount: number, taxAmount: number, totalAmount: number, amountPaid: number, balanceDue: number, dueDate: string, status: string, createdAt: string, updatedAt: string }
+// - payments/{paymentId}: { schoolId: string, receiptNumber: string, invoiceId: string, studentId: string, amount: number, paymentMethod: string, transactionRef: string, paymentStatus: string, notes: string, paidAt: string, recordedBy: string }
+// - audit_logs/{logId}: { schoolId: string, entityType: string, entityId: string, action: string, summary: string, actorUid: string, actorEmail: string, createdAt: string }
 //
-// Access Matrix (backend-enforced architecture; browser client communicates solely via FastAPI /api/* with verified Firebase ID tokens):
+// Access Matrix (backend-enforced multi-school architecture; browser client calls only FastAPI /api/* with verified Firebase ID tokens):
 // - users/{userId} -> get: owner or bootstrap admin; list: bootstrap admin only; create/update/delete: server only (false)
+// - schools/{schoolId} -> read/write: server only (false)
 // - system_meta/{docId} -> read/write: server only (false)
-// - departments/{deptId} -> read/write: server only (false)
-// - academic_terms/{termId} -> read/write: server only (false)
-// - courses/{courseId} -> read/write: server only (false)
-// - students/{studentId} -> read/write: server only (false)
-// - enrollments/{enrollmentId} -> read/write: server only (false)
-// - fee_invoices/{invoiceId} -> read/write: server only (false)
-// - payments/{paymentId} -> read/write: server only (false)
-// - audit_logs/{logId} -> read/write: server only (false)
+// - departments, academic_terms, courses, students, enrollments, fee_invoices, payments, audit_logs -> read/write: server only (false)
 // - default fallback -> read/write: denied (false)
 
 service cloud.firestore {
@@ -37,14 +32,18 @@ service cloud.firestore {
 
     function isAdmin() {
       return isAuthenticated()
-        && request.auth.token.email == 'admin@example.com'
-        && request.auth.token.email_verified == true;
+        && request.auth.token.get('email', '') == 'admin@example.com'
+        && request.auth.token.get('email_verified', false) == true;
     }
 
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
       allow create, update, delete: if false;
+    }
+
+    match /schools/{schoolId} {
+      allow read, write: if false;
     }
 
     match /system_meta/{docId} {

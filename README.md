@@ -8,9 +8,11 @@ A production-oriented full-stack web application and relational database showcas
 
 ## Highlights
 
+- **Multi-School Platform & Unique School IDs:** Create real schools (`CBSE`, `ICSE`, `State Board`, `IB`, `University`) with unique School IDs (`SCH-DPS-001`, etc.), board affiliation, address, and principal details printed automatically on official fee receipts. Students, classes, enrollments, invoices, payments, reports, and audit logs are strictly isolated per School ID.
 - **Full-Stack Web App (Python FastAPI + React + TypeScript):** Deployed on Google Cloud Run with Firebase Authentication (Google Sign-In) and Firestore Enterprise.
-- **Role-Based Access Control (RBAC):** Server-enforced permissions for `admin`, `accountant`, and `viewer` roles using verified Firebase ID tokens (first verified Google account bootstraps as `admin`).
-- **Indian Institutional Context (`₹` INR):** Realistic Indian university dataset (5 departments, 2 semesters, 10 courses, 22 students, 35 enrollments/invoices, UPI / NEFT / Card / Cash / Cheque payment modes, Indian numbering format, partial installments, overdue & refunded edge cases).
+- **Role-Based Access Control (RBAC):** Server-enforced permissions for `admin`, `accountant`, and `viewer` roles using verified Firebase ID tokens, with per-School-ID staff assignment.
+- **Flat, Icon-Driven UI:** Single-layer hairline panels, flat KPI/summary strips (no nested card-in-card layouts), `lucide-react` icon system, and printable school-branded receipts.
+- **Indian Institutional Context (`₹` INR):** Realistic Indian school dataset (wings, classes, students, term fees, `UPI` / `NEFT` / `Card` / `Cash` / `Cheque`, Indian numbering format, partial installments, overdue & refunded edge cases).
 - **Companion MySQL 8+ Showcase:** Normalized 3NF DDL schema, `ON DELETE RESTRICT` rules, `CHECK` constraints, generated columns, stored procedures, triggers, reporting views, analytical queries (`WITH ROLLUP`, window functions), and Mermaid Crow's Foot ER diagram.
 
 ---

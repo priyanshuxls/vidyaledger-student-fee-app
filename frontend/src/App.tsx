@@ -3,13 +3,14 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   LayoutDashboard, Users, BookOpen, IndianRupee, FileSpreadsheet,
   ShieldCheck, History, LogOut, Menu, X, CheckCircle2, AlertCircle,
-  ExternalLink, Receipt, BarChart3, Lock,
+  ExternalLink, Receipt, BarChart3, Lock, GraduationCap, Building2,
 } from 'lucide-react';
 import {
   auth, ensureLocalhostOrigin, isEmbeddedFrame, signInWithGooglePopup, signOutUser,
 } from './firebase';
-import { apiRequest } from './api';
-import { AcademicTerm, UserProfile } from './types';
+import { apiRequest, setActiveSchoolId } from './api';
+import { AcademicTerm, School, UserProfile } from './types';
+import { GoogleIcon } from './components/GoogleIcon';
 import { DashboardPage } from './pages/DashboardPage';
 import { StudentsPage } from './pages/StudentsPage';
 import { CoursesPage } from './pages/CoursesPage';
@@ -17,8 +18,9 @@ import { FeesPage } from './pages/FeesPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { RolesPage } from './pages/RolesPage';
+import { SchoolsPage } from './pages/SchoolsPage';
 
-type PageKey = 'dashboard' | 'students' | 'courses' | 'fees' | 'reports' | 'audit' | 'roles';
+type PageKey = 'dashboard' | 'schools' | 'students' | 'courses' | 'fees' | 'reports' | 'audit' | 'roles';
 
 interface ToastItem {
   id: number;
@@ -27,18 +29,21 @@ interface ToastItem {
 }
 
 const PAGE_TITLES: Record<PageKey, string> = {
-  dashboard: 'Financial Overview',
+  dashboard: 'Overview',
+  schools: 'Schools & School IDs',
   students: 'Student Directory',
-  courses: 'Courses & Enrollments',
-  fees: 'Fee Invoices & Payments',
-  reports: 'Reporting & Exports',
+  courses: 'Classes & Enrollments',
+  fees: 'Fee Invoices & Receipts',
+  reports: 'Reports & Export',
   audit: 'Audit Log',
-  roles: 'Team & Role Access',
+  roles: 'Team & School Access',
 };
 
 export default function App() {
   const [fbUser, setFbUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [schools, setSchools] = useState<School[]>([]);
+  const [activeSchoolId, setActiveSchoolState] = useState<string>('');
   const [authReady, setAuthReady] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -57,12 +62,46 @@ export default function App() {
     }, 3600);
   }, []);
 
+  const loadTerms = useCallback(async (schoolId: string) => {
+    setActiveSchoolId(schoolId);
+    try {
+      const trm = await apiRequest<AcademicTerm[]>('/api/terms');
+      setTerms(trm);
+      setSelectedTerm('');
+    } catch {
+      setTerms([]);
+    }
+  }, []);
+
+  const refreshSchools = useCallback(
+    async (preferId?: string) => {
+      const list = await apiRequest<School[]>('/api/schools');
+      setSchools(list);
+      const saved = window.localStorage.getItem('vidyaledger_school_id') || '';
+      const target =
+        (preferId && list.find((s) => s.id === preferId)?.id) ||
+        (saved && list.find((s) => s.id === saved)?.id) ||
+        list[0]?.id ||
+        '';
+      if (target) {
+        setActiveSchoolState(target);
+        setActiveSchoolId(target);
+        window.localStorage.setItem('vidyaledger_school_id', target);
+        await loadTerms(target);
+      }
+    },
+    [loadTerms]
+  );
+
   useEffect(() => {
     ensureLocalhostOrigin();
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFbUser(user);
       if (!user) {
         setProfile(null);
+        setSchools([]);
+        setActiveSchoolState('');
+        setActiveSchoolId('');
         setTerms([]);
         setAuthReady(true);
         return;
@@ -70,8 +109,7 @@ export default function App() {
       try {
         const me = await apiRequest<UserProfile>('/api/me');
         setProfile(me);
-        const trm = await apiRequest<AcademicTerm[]>('/api/terms');
-        setTerms(trm);
+        await refreshSchools();
         setAuthError('');
       } catch (err: unknown) {
         setAuthError(err instanceof Error ? err.message : 'Unable to load account profile.');
@@ -80,7 +118,15 @@ export default function App() {
       }
     });
     return () => unsub();
-  }, []);
+  }, [refreshSchools]);
+
+  const handleSelectSchool = async (id: string) => {
+    setActiveSchoolState(id);
+    window.localStorage.setItem('vidyaledger_school_id', id);
+    await loadTerms(id);
+    const chosen = schools.find((s) => s.id === id);
+    if (chosen) notify(`Switched to ${chosen.name} (${chosen.schoolCode})`);
+  };
 
   const handleSignIn = async () => {
     setSigningIn(true);
@@ -113,14 +159,17 @@ export default function App() {
     setSelectedTerm('');
   };
 
+  const activeSchool = schools.find((s) => s.id === activeSchoolId) || schools[0] || null;
+
   const navItems: { key: PageKey; label: string; icon: React.ReactNode; visible: boolean; section: string }[] = [
-    { key: 'dashboard', label: 'Overview', icon: <LayoutDashboard size={17} />, visible: true, section: 'Workspace' },
-    { key: 'students', label: 'Students', icon: <Users size={17} />, visible: true, section: 'Workspace' },
-    { key: 'courses', label: 'Courses & Enrollments', icon: <BookOpen size={17} />, visible: true, section: 'Workspace' },
-    { key: 'fees', label: 'Fee Invoices & Receipts', icon: <IndianRupee size={17} />, visible: true, section: 'Billing' },
-    { key: 'reports', label: 'Reports & Export', icon: <FileSpreadsheet size={17} />, visible: true, section: 'Billing' },
-    { key: 'audit', label: 'Audit Log', icon: <History size={17} />, visible: profile?.role === 'admin' || profile?.role === 'accountant', section: 'Governance' },
-    { key: 'roles', label: 'Team & Roles', icon: <ShieldCheck size={17} />, visible: profile?.role === 'admin', section: 'Governance' },
+    { key: 'dashboard', label: 'Overview', icon: <LayoutDashboard size={17} strokeWidth={1.9} />, visible: true, section: 'School' },
+    { key: 'students', label: 'Students', icon: <Users size={17} strokeWidth={1.9} />, visible: true, section: 'School' },
+    { key: 'courses', label: 'Classes & Enrollments', icon: <BookOpen size={17} strokeWidth={1.9} />, visible: true, section: 'School' },
+    { key: 'fees', label: 'Fee Invoices & Receipts', icon: <IndianRupee size={17} strokeWidth={1.9} />, visible: true, section: 'Billing' },
+    { key: 'reports', label: 'Reports & Export', icon: <FileSpreadsheet size={17} strokeWidth={1.9} />, visible: true, section: 'Billing' },
+    { key: 'schools', label: 'Schools & School IDs', icon: <Building2 size={17} strokeWidth={1.9} />, visible: true, section: 'Administration' },
+    { key: 'audit', label: 'Audit Log', icon: <History size={17} strokeWidth={1.9} />, visible: profile?.role === 'admin' || profile?.role === 'accountant', section: 'Administration' },
+    { key: 'roles', label: 'Team & Roles', icon: <ShieldCheck size={17} strokeWidth={1.9} />, visible: profile?.role === 'admin', section: 'Administration' },
   ];
 
   const initials = (profile?.displayName || fbUser?.email || 'U')
@@ -139,22 +188,35 @@ export default function App() {
 
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="brand">
-          <div className="brand-mark">V</div>
+          <div className="brand-mark">
+            <GraduationCap size={20} strokeWidth={2.2} />
+          </div>
           <div>
             <div className="brand-title">VidyaLedger</div>
-            <div className="brand-sub">Student &amp; Fee Office</div>
+            <div className="brand-sub">Multi-School Fee Suite</div>
           </div>
           <button
             className="icon-btn-dark menu-toggle"
             style={{ marginLeft: 'auto', border: 0 }}
             onClick={() => setSidebarOpen(false)}
+            aria-label="Close navigation"
           >
             <X size={16} />
           </button>
         </div>
 
+        {activeSchool && (
+          <div className="sidebar-school-pill">
+            <Building2 size={15} color="#5eead4" style={{ flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <div className="sidebar-school-name">{activeSchool.name}</div>
+              <div className="sidebar-school-code">{activeSchool.schoolCode}</div>
+            </div>
+          </div>
+        )}
+
         <nav className="nav-section">
-          {['Workspace', 'Billing', 'Governance'].map((section) => {
+          {['School', 'Billing', 'Administration'].map((section) => {
             const items = navItems.filter((n) => n.section === section && n.visible);
             if (!items.length) return null;
             return (
@@ -186,7 +248,9 @@ export default function App() {
               </div>
               <div className="user-meta">
                 <div className="user-name">{profile.displayName}</div>
-                <div className="user-role">{profile.role}</div>
+                <div className="user-role">
+                  <ShieldCheck size={10} /> {profile.role}
+                </div>
               </div>
               <button className="icon-btn-dark" onClick={handleSignOut} title="Sign out">
                 <LogOut size={16} />
@@ -194,11 +258,12 @@ export default function App() {
             </div>
           ) : (
             <button
-              className="btn btn-primary"
+              className="btn btn-google"
               style={{ width: '100%' }}
               onClick={handleSignIn}
               disabled={signingIn}
             >
+              <GoogleIcon size={15} />
               {signingIn ? 'Signing in...' : 'Sign in with Google'}
             </button>
           )}
@@ -212,31 +277,43 @@ export default function App() {
               <Menu size={18} />
             </button>
             <h1 className="page-heading">
-              {profile ? PAGE_TITLES[page] : 'Student Management & Fee Reporting'}
+              {profile ? PAGE_TITLES[page] : 'School Student & Fee Management'}
             </h1>
           </div>
 
           <div className="topbar-right">
-            {profile && terms.length > 0 && (
+            {profile && schools.length > 0 && page !== 'schools' && (
+              <div className="school-switcher" title="Active school campus">
+                <Building2 size={15} />
+                <select
+                  value={activeSchoolId}
+                  onChange={(e) => handleSelectSchool(e.target.value)}
+                  aria-label="Select school"
+                >
+                  {schools.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.schoolCode})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {profile && terms.length > 0 && page !== 'schools' && page !== 'roles' && page !== 'audit' && (
               <select
                 className="select"
                 value={selectedTerm}
                 onChange={(e) => setSelectedTerm(e.target.value)}
                 aria-label="Filter by academic term"
               >
-                <option value="">All Academic Terms</option>
+                <option value="">All Terms</option>
                 {terms.map((t) => (
                   <option key={t.id} value={t.id}>{t.code}</option>
                 ))}
               </select>
             )}
-            {profile && (
-              <span className={`badge ${profile.role === 'admin' ? 'badge-accent' : profile.role === 'accountant' ? 'badge-info' : 'badge-neutral'}`}>
-                {profile.role.toUpperCase()}
-              </span>
-            )}
             {!profile && (
-              <button className="btn btn-primary btn-sm" onClick={handleSignIn} disabled={signingIn}>
+              <button className="btn btn-google btn-sm" onClick={handleSignIn} disabled={signingIn}>
+                <GoogleIcon size={14} />
                 {signingIn ? 'Signing in...' : 'Sign in with Google'}
               </button>
             )}
@@ -265,13 +342,19 @@ export default function App() {
           ) : !profile ? (
             <div className="welcome-wrap">
               <section className="welcome-hero">
-                <h1>Run student enrollments, tuition billing, and fee aging from one clear ledger.</h1>
+                <h1>Manage multiple schools, unique School IDs, student enrollments, and fee receipts in one clear ledger.</h1>
                 <p>
-                  VidyaLedger brings admissions records, course seat capacity, INR invoicing, UPI/NEFT receipt tracking,
-                  defaulter reports, and role-based governance into a single institutional workspace.
+                  Create dedicated School IDs for each campus (CBSE, ICSE, State Board, or University), isolate student and fee ledgers per school,
+                  track UPI/NEFT collections, print official school-branded receipts, and control staff access by role.
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-                  <button className="btn btn-primary" style={{ height: 42, padding: '0 20px', fontSize: 14 }} onClick={handleSignIn} disabled={signingIn}>
+                  <button
+                    className="btn btn-google"
+                    style={{ height: 42, padding: '0 20px', fontSize: 14 }}
+                    onClick={handleSignIn}
+                    disabled={signingIn}
+                  >
+                    <GoogleIcon size={16} />
                     {signingIn ? 'Signing in...' : 'Sign in with Google'}
                   </button>
                   {isEmbeddedFrame && (
@@ -287,44 +370,60 @@ export default function App() {
                   )}
                 </div>
                 <p style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                  The first Google account to sign in becomes the workspace Administrator and loads a ready-to-explore Indian college dataset.
+                  The first verified Google account becomes Administrator and can immediately create new School IDs and assign staff access.
                 </p>
               </section>
 
-              <div className="feature-grid">
-                <div className="feature-card">
-                  <Receipt size={20} color="#0f766e" />
+              <div className="feature-row">
+                <div className="feature-item">
+                  <span className="feature-icon"><Building2 size={19} strokeWidth={2} /></span>
+                  <h3>Real Multi-School IDs</h3>
+                  <p>Issue unique School IDs with board affiliation, address, and principal details printed automatically on every official fee receipt.</p>
+                </div>
+                <div className="feature-item">
+                  <span className="feature-icon"><Receipt size={19} strokeWidth={2} /></span>
                   <h3>Automated Billing &amp; Receipts</h3>
-                  <p>Enrollments auto-generate INR tuition invoices, guard seat capacity, block overpayment, and print numbered fee receipts.</p>
+                  <p>Enroll students into classes with seat-capacity checks, generate INR fee invoices, prevent overpayment, and track partial installments.</p>
                 </div>
-                <div className="feature-card">
-                  <BarChart3 size={20} color="#0f766e" />
-                  <h3>Live Fee &amp; Aging Reports</h3>
-                  <p>Track department revenue, collection rates, overdue aging buckets, payment modes, and export clean CSV statements anytime.</p>
-                </div>
-                <div className="feature-card">
-                  <Lock size={20} color="#0f766e" />
-                  <h3>Role-Based Access &amp; Audit</h3>
-                  <p>Separate Admin, Accountant, and Viewer permissions with an immutable audit trail covering every fee adjustment and refund.</p>
+                <div className="feature-item">
+                  <span className="feature-icon"><BarChart3 size={19} strokeWidth={2} /></span>
+                  <h3>Reports, Roles &amp; Audit Trail</h3>
+                  <p>Monitor overdue aging buckets, assign Admin/Accountant/Viewer access per School ID, and export clean CSV reports anytime.</p>
                 </div>
               </div>
             </div>
           ) : page === 'dashboard' ? (
-            <DashboardPage selectedTerm={selectedTerm} onNavigate={(p) => setPage(p as PageKey)} />
+            <DashboardPage key={`${activeSchoolId}-${selectedTerm}`} selectedTerm={selectedTerm} onNavigate={(p) => setPage(p as PageKey)} />
+          ) : page === 'schools' ? (
+            <SchoolsPage
+              schools={schools}
+              activeSchoolId={activeSchoolId}
+              role={profile.role}
+              onSelectSchool={(id) => {
+                handleSelectSchool(id);
+                setPage('dashboard');
+              }}
+              onRefreshSchools={refreshSchools}
+              notify={notify}
+            />
           ) : page === 'students' ? (
-            <StudentsPage role={profile.role} notify={notify} />
+            <StudentsPage key={activeSchoolId} role={profile.role} notify={notify} />
           ) : page === 'courses' ? (
-            <CoursesPage role={profile.role} selectedTerm={selectedTerm} notify={notify} />
+            <CoursesPage key={`${activeSchoolId}-${selectedTerm}`} role={profile.role} selectedTerm={selectedTerm} notify={notify} />
           ) : page === 'fees' ? (
-            <FeesPage role={profile.role} selectedTerm={selectedTerm} notify={notify} />
+            <FeesPage key={`${activeSchoolId}-${selectedTerm}`} role={profile.role} school={activeSchool} selectedTerm={selectedTerm} notify={notify} />
           ) : page === 'reports' ? (
-            <ReportsPage selectedTerm={selectedTerm} notify={notify} />
+            <ReportsPage key={`${activeSchoolId}-${selectedTerm}`} selectedTerm={selectedTerm} notify={notify} />
           ) : page === 'audit' && (profile.role === 'admin' || profile.role === 'accountant') ? (
-            <AuditLogsPage notify={notify} />
+            <AuditLogsPage key={activeSchoolId} notify={notify} />
           ) : page === 'roles' && profile.role === 'admin' ? (
-            <RolesPage currentUser={profile} notify={notify} />
+            <RolesPage currentUser={profile} schools={schools} activeSchoolId={activeSchoolId} notify={notify} />
           ) : (
-            <div className="alert-banner">You do not have permission to view this section.</div>
+            <div className="alert-banner">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Lock size={14} /> You do not have permission to view this section.
+              </span>
+            </div>
           )}
         </main>
       </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { History } from 'lucide-react';
 import { apiRequest } from '../api';
 import { formatDateTime } from '../format';
 import { AuditLog } from '../types';
@@ -20,11 +21,14 @@ export function AuditLogsPage({
   }, [notify]);
 
   return (
-    <div className="card">
-      <div className="card-header">
+    <div className="panel">
+      <div className="panel-header">
         <div>
-          <div className="card-title">Operational Audit Log</div>
-          <div className="card-subtitle">Append-only timeline of financial, enrollment, and role changes</div>
+          <div className="panel-title">
+            <History size={16} color="#0f766e" />
+            Operational Audit Log
+          </div>
+          <div className="panel-subtitle">Append-only timeline of financial, enrollment, school, and role changes</div>
         </div>
       </div>
       <div className="table-wrap">
@@ -50,7 +54,12 @@ export function AuditLogsPage({
               </tr>
             ))}
             {!loading && !logs.length && (
-              <tr><td colSpan={5} className="empty-state">No audit records yet.</td></tr>
+              <tr>
+                <td colSpan={5} className="empty-state">
+                  <History size={20} />
+                  No audit records yet for this school.
+                </td>
+              </tr>
             )}
           </tbody>
         </table>

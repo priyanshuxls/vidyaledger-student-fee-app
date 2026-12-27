@@ -1,18 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { IndianRupee, Receipt, RotateCcw, Search, Percent } from 'lucide-react';
+import { IndianRupee, Receipt, RotateCcw, Search, Percent, FileText } from 'lucide-react';
 import { apiRequest } from '../api';
 import { formatDate, formatDateTime, formatINR } from '../format';
-import { FeeInvoice, Payment, Role } from '../types';
+import { FeeInvoice, Payment, Role, School } from '../types';
 import { Modal } from '../components/Modal';
 import { ReceiptModal } from '../components/ReceiptModal';
 import { StatusBadge } from '../components/StatusBadge';
 
 export function FeesPage({
   role,
+  school,
   selectedTerm,
   notify,
 }: {
   role: Role;
+  school?: School | null;
   selectedTerm: string;
   notify: (msg: string, type?: 'success' | 'error') => void;
 }) {
@@ -61,7 +63,7 @@ export function FeesPage({
     try {
       await apiRequest(`/api/payments/${p.id}/refund`, {
         method: 'POST',
-        body: JSON.stringify({ notes: 'Refunded by accounts desk' }),
+        body: JSON.stringify({ notes: 'Refunded by school accounts desk' }),
       });
       notify(`Refunded ${p.receiptNumber}`);
       load();
@@ -75,10 +77,10 @@ export function FeesPage({
       <div className="toolbar">
         <div className="tabs">
           <button className={`tab ${tab === 'invoices' ? 'active' : ''}`} onClick={() => setTab('invoices')}>
-            Fee Invoices ({invoices.length})
+            <FileText size={14} /> Fee Invoices ({invoices.length})
           </button>
           <button className={`tab ${tab === 'payments' ? 'active' : ''}`} onClick={() => setTab('payments')}>
-            Payment History ({payments.length})
+            <Receipt size={14} /> Payment History ({payments.length})
           </button>
         </div>
 
@@ -89,7 +91,7 @@ export function FeesPage({
                 <Search size={15} />
                 <input
                   className="input"
-                  placeholder="Invoice #, student, course..."
+                  placeholder="Invoice #, student, class..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -119,14 +121,14 @@ export function FeesPage({
       {loading ? (
         <div className="empty-state">Loading fee ledger...</div>
       ) : tab === 'invoices' ? (
-        <div className="card">
+        <div className="panel">
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Invoice #</th>
                   <th>Student</th>
-                  <th>Course</th>
+                  <th>Class</th>
                   <th className="right">Total</th>
                   <th className="right">Paid</th>
                   <th className="right">Balance</th>
@@ -170,17 +172,10 @@ export function FeesPage({
                       <td className="right">
                         {inv.status !== 'CANCELLED' && inv.balanceDue > 0 && (
                           <div style={{ display: 'inline-flex', gap: 4 }}>
-                            <button
-                              className="btn btn-primary btn-sm"
-                              onClick={() => setPayInvoice(inv)}
-                            >
+                            <button className="btn btn-primary btn-sm" onClick={() => setPayInvoice(inv)}>
                               <IndianRupee size={12} /> Pay
                             </button>
-                            <button
-                              className="btn btn-secondary btn-sm"
-                              title="Apply discount"
-                              onClick={() => setDiscountInv(inv)}
-                            >
+                            <button className="btn btn-secondary btn-sm" title="Apply discount" onClick={() => setDiscountInv(inv)}>
                               <Percent size={12} />
                             </button>
                           </div>
@@ -197,7 +192,7 @@ export function FeesPage({
           </div>
         </div>
       ) : (
-        <div className="card">
+        <div className="panel">
           <div className="table-wrap">
             <table>
               <thead>
@@ -277,7 +272,7 @@ export function FeesPage({
         />
       )}
 
-      {receipt && <ReceiptModal payment={receipt} onClose={() => setReceipt(null)} />}
+      {receipt && <ReceiptModal payment={receipt} school={school} onClose={() => setReceipt(null)} />}
     </div>
   );
 }
@@ -324,6 +319,7 @@ function RecordPaymentModal({
   return (
     <Modal
       title={`Record Payment — ${invoice.invoiceNumber}`}
+      icon={<IndianRupee size={17} color="#0f766e" />}
       onClose={onClose}
       footer={
         <>
@@ -334,7 +330,7 @@ function RecordPaymentModal({
         </>
       }
     >
-      <div style={{ background: 'var(--surface-subtle)', padding: 12, borderRadius: 8, marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="inline-callout" style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <div style={{ fontWeight: 700 }}>{invoice.studentName}</div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{invoice.courseCode} · {invoice.termCode}</div>
@@ -388,7 +384,7 @@ function RecordPaymentModal({
           <label>Notes</label>
           <input
             className="input"
-            placeholder="e.g. Semester installment #2"
+            placeholder="e.g. Term fee installment #2"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
@@ -435,6 +431,7 @@ function DiscountModal({
   return (
     <Modal
       title={`Adjust Invoice — ${invoice.invoiceNumber}`}
+      icon={<Percent size={17} color="#0f766e" />}
       onClose={onClose}
       footer={
         <>
@@ -455,7 +452,7 @@ function DiscountModal({
           <input className="input mono" value={formatINR(invoice.amountPaid)} disabled />
         </div>
         <div className="field">
-          <label>Scholarship / Discount (₹)</label>
+          <label>Scholarship / Concession (₹)</label>
           <input
             className="input mono"
             type="number"

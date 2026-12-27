@@ -96,7 +96,7 @@ export function StudentsPage({
         )}
       </div>
 
-      <div className="card">
+      <div className="panel">
         <div className="table-wrap">
           <table>
             <thead>

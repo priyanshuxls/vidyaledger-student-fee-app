@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, UserPlus } from 'lucide-react';
+import { Plus, UserPlus, BookOpen, Users, Layers, Calendar } from 'lucide-react';
 import { apiRequest } from '../api';
 import { formatDate, formatINR } from '../format';
 import { AcademicTerm, Course, Department, Enrollment, Role, Student } from '../types';
@@ -24,6 +24,8 @@ export function CoursesPage({
   const [loading, setLoading] = useState(true);
   const [showEnroll, setShowEnroll] = useState(false);
   const [showNewCourse, setShowNewCourse] = useState(false);
+  const [showNewDept, setShowNewDept] = useState(false);
+  const [showNewTerm, setShowNewTerm] = useState(false);
 
   const canWrite = role === 'admin' || role === 'accountant';
   const isAdmin = role === 'admin';
@@ -71,25 +73,25 @@ export function CoursesPage({
       <div className="toolbar">
         <div className="tabs">
           <button className={`tab ${tab === 'courses' ? 'active' : ''}`} onClick={() => setTab('courses')}>
-            Courses ({courses.length})
+            <BookOpen size={14} /> Classes ({courses.length})
           </button>
           <button className={`tab ${tab === 'enrollments' ? 'active' : ''}`} onClick={() => setTab('enrollments')}>
-            Enrollments ({enrollments.length})
+            <Users size={14} /> Enrollments ({enrollments.length})
           </button>
           <button className={`tab ${tab === 'catalog' ? 'active' : ''}`} onClick={() => setTab('catalog')}>
-            Departments &amp; Terms
+            <Layers size={14} /> Wings &amp; Terms
           </button>
         </div>
 
         <div className="toolbar-group">
           {canWrite && (
-            <button className="btn btn-primary" onClick={() => setShowEnroll(true)}>
+            <button className="btn btn-primary" onClick={() => setShowEnroll(true)} disabled={!students.length || !courses.length}>
               <UserPlus size={15} /> Enroll Student
             </button>
           )}
           {isAdmin && (
-            <button className="btn btn-secondary" onClick={() => setShowNewCourse(true)}>
-              <Plus size={15} /> New Course
+            <button className="btn btn-secondary" onClick={() => setShowNewCourse(true)} disabled={!departments.length}>
+              <Plus size={15} /> New Class
             </button>
           )}
         </div>
@@ -98,16 +100,16 @@ export function CoursesPage({
       {loading ? (
         <div className="empty-state">Loading academic records...</div>
       ) : tab === 'courses' ? (
-        <div className="card">
+        <div className="panel">
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Code</th>
-                  <th>Course Title</th>
-                  <th>Dept</th>
+                  <th>Class / Program Title</th>
+                  <th>Wing</th>
                   <th className="right">Credits</th>
-                  <th className="right">Tuition Fee</th>
+                  <th className="right">Term Fee</th>
                   <th style={{ minWidth: 160 }}>Seat Capacity</th>
                   <th className="right">Seats Left</th>
                 </tr>
@@ -136,18 +138,26 @@ export function CoursesPage({
                     </tr>
                   );
                 })}
+                {!courses.length && (
+                  <tr>
+                    <td colSpan={7} className="empty-state">
+                      <BookOpen size={20} />
+                      No classes added yet. Create a wing under Wings &amp; Terms first, then add classes.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
         </div>
       ) : tab === 'enrollments' ? (
-        <div className="card">
+        <div className="panel">
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Student</th>
-                  <th>Course</th>
+                  <th>Class</th>
                   <th>Term</th>
                   <th>Enrolled On</th>
                   <th>Status</th>
@@ -186,7 +196,7 @@ export function CoursesPage({
                   </tr>
                 ))}
                 {!enrollments.length && (
-                  <tr><td colSpan={canWrite ? 6 : 5} className="empty-state">No enrollments found.</td></tr>
+                  <tr><td colSpan={canWrite ? 6 : 5} className="empty-state">No enrollments yet.</td></tr>
                 )}
               </tbody>
             </table>
@@ -194,11 +204,18 @@ export function CoursesPage({
         </div>
       ) : (
         <div className="grid-2">
-          <div className="card">
-            <div className="card-header"><div className="card-title">Departments</div></div>
+          <div className="panel">
+            <div className="panel-header">
+              <div className="panel-title"><Layers size={15} color="#0f766e" /> Wings / Departments</div>
+              {isAdmin && (
+                <button className="btn btn-secondary btn-sm" onClick={() => setShowNewDept(true)}>
+                  <Plus size={13} /> Add Wing
+                </button>
+              )}
+            </div>
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Code</th><th>Department Name</th><th>Head</th></tr></thead>
+                <thead><tr><th>Code</th><th>Wing Name</th><th>Head</th></tr></thead>
                 <tbody>
                   {departments.map((d) => (
                     <tr key={d.id}>
@@ -207,12 +224,23 @@ export function CoursesPage({
                       <td style={{ color: 'var(--text-secondary)' }}>{d.headName || '—'}</td>
                     </tr>
                   ))}
+                  {!departments.length && (
+                    <tr><td colSpan={3} className="empty-state">No wings added yet.</td></tr>
+                  )}
                 </tbody>
               </table>
             </div>
           </div>
-          <div className="card">
-            <div className="card-header"><div className="card-title">Academic Terms</div></div>
+
+          <div className="panel">
+            <div className="panel-header">
+              <div className="panel-title"><Calendar size={15} color="#0f766e" /> Academic Terms</div>
+              {isAdmin && (
+                <button className="btn btn-secondary btn-sm" onClick={() => setShowNewTerm(true)}>
+                  <Plus size={13} /> Add Term
+                </button>
+              )}
+            </div>
             <div className="table-wrap">
               <table>
                 <thead><tr><th>Code</th><th>Period</th><th>Fee Due</th><th>State</th></tr></thead>
@@ -259,7 +287,31 @@ export function CoursesPage({
           onClose={() => setShowNewCourse(false)}
           onDone={() => {
             setShowNewCourse(false);
-            notify('Course added successfully');
+            notify('Class added successfully');
+            load();
+          }}
+          notify={notify}
+        />
+      )}
+
+      {showNewDept && (
+        <NewDeptModal
+          onClose={() => setShowNewDept(false)}
+          onDone={() => {
+            setShowNewDept(false);
+            notify('Wing created successfully');
+            load();
+          }}
+          notify={notify}
+        />
+      )}
+
+      {showNewTerm && (
+        <NewTermModal
+          onClose={() => setShowNewTerm(false)}
+          onDone={() => {
+            setShowNewTerm(false);
+            notify('Academic term created');
             load();
           }}
           notify={notify}
@@ -305,12 +357,7 @@ function EnrollModal({
         '/api/enrollments',
         {
           method: 'POST',
-          body: JSON.stringify({
-            studentId,
-            courseId,
-            termId,
-            discountAmount: disc,
-          }),
+          body: JSON.stringify({ studentId, courseId, termId, discountAmount: disc }),
         }
       );
       onDone(`Enrolled & billed ${res.invoice.invoiceNumber} (${formatINR(res.invoice.totalAmount)})`);
@@ -324,6 +371,7 @@ function EnrollModal({
   return (
     <Modal
       title="Enroll Student & Generate Fee Invoice"
+      icon={<UserPlus size={17} color="#0f766e" />}
       onClose={onClose}
       footer={
         <>
@@ -346,7 +394,7 @@ function EnrollModal({
           </select>
         </div>
         <div className="field full">
-          <label>Course *</label>
+          <label>Class / Program *</label>
           <select className="select" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
             {courses.map((c) => (
               <option key={c.id} value={c.id}>
@@ -364,7 +412,7 @@ function EnrollModal({
           </select>
         </div>
         <div className="field">
-          <label>Scholarship / Discount (₹)</label>
+          <label>Scholarship / Concession (₹)</label>
           <input
             className="input mono"
             type="number"
@@ -374,7 +422,7 @@ function EnrollModal({
             onChange={(e) => setDiscountAmount(e.target.value)}
           />
         </div>
-        <div className="field full" style={{ background: 'var(--surface-subtle)', padding: 12, borderRadius: 8 }}>
+        <div className="field full inline-callout">
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
             <span>Auto-generated Invoice Total</span>
             <strong className="mono" style={{ color: 'var(--accent)', fontSize: 15 }}>
@@ -406,7 +454,7 @@ function NewCourseModal({
     title: '',
     departmentId: departments[0]?.id || '',
     credits: 4,
-    tuitionFee: 40000,
+    tuitionFee: 30000,
     maxCapacity: 35,
   });
   const [saving, setSaving] = useState(false);
@@ -418,7 +466,7 @@ function NewCourseModal({
       await apiRequest('/api/courses', { method: 'POST', body: JSON.stringify(form) });
       onDone();
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : 'Failed to create course', 'error');
+      notify(err instanceof Error ? err.message : 'Failed to create class', 'error');
     } finally {
       setSaving(false);
     }
@@ -426,30 +474,31 @@ function NewCourseModal({
 
   return (
     <Modal
-      title="Add New Course"
+      title="Add New Class / Program"
+      icon={<BookOpen size={17} color="#0f766e" />}
       onClose={onClose}
       footer={
         <>
           <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
           <button className="btn btn-primary" disabled={saving} onClick={submit}>
-            {saving ? 'Saving...' : 'Create Course'}
+            {saving ? 'Saving...' : 'Create Class'}
           </button>
         </>
       }
     >
       <form className="form-grid" onSubmit={submit}>
         <div className="field">
-          <label>Course Code *</label>
+          <label>Class Code *</label>
           <input
             className="input mono"
-            placeholder="CS-402"
+            placeholder="G10-SEC-A"
             value={form.courseCode}
             onChange={(e) => setForm({ ...form, courseCode: e.target.value.toUpperCase() })}
             required
           />
         </div>
         <div className="field">
-          <label>Department *</label>
+          <label>Wing / Department *</label>
           <select
             className="select"
             value={form.departmentId}
@@ -461,17 +510,17 @@ function NewCourseModal({
           </select>
         </div>
         <div className="field full">
-          <label>Course Title *</label>
+          <label>Class / Program Title *</label>
           <input
             className="input"
-            placeholder="Distributed Systems Design"
+            placeholder="Class 10 · Section A"
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
             required
           />
         </div>
         <div className="field">
-          <label>Credits</label>
+          <label>Credits / Subjects</label>
           <input
             className="input mono"
             type="number"
@@ -482,7 +531,7 @@ function NewCourseModal({
           />
         </div>
         <div className="field">
-          <label>Tuition Fee (₹)</label>
+          <label>Term Tuition Fee (₹)</label>
           <input
             className="input mono"
             type="number"
@@ -501,6 +550,140 @@ function NewCourseModal({
             value={form.maxCapacity}
             onChange={(e) => setForm({ ...form, maxCapacity: Number(e.target.value) })}
           />
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function NewDeptModal({
+  onClose,
+  onDone,
+  notify,
+}: {
+  onClose: () => void;
+  onDone: () => void;
+  notify: (msg: string, type?: 'success' | 'error') => void;
+}) {
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [headName, setHeadName] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await apiRequest('/api/departments', {
+        method: 'POST',
+        body: JSON.stringify({ code, name, headName }),
+      });
+      onDone();
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Failed to create wing', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      title="Add Wing / Department"
+      icon={<Layers size={17} color="#0f766e" />}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={saving} onClick={submit}>
+            {saving ? 'Saving...' : 'Create Wing'}
+          </button>
+        </>
+      }
+    >
+      <form className="form-grid" onSubmit={submit}>
+        <div className="field">
+          <label>Code *</label>
+          <input className="input mono" placeholder="SCI" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} required />
+        </div>
+        <div className="field">
+          <label>Head of Wing</label>
+          <input className="input" placeholder="e.g. Dr. Kavita Joshi" value={headName} onChange={(e) => setHeadName(e.target.value)} />
+        </div>
+        <div className="field full">
+          <label>Wing / Department Name *</label>
+          <input className="input" placeholder="Science & Computing" value={name} onChange={(e) => setName(e.target.value)} required />
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function NewTermModal({
+  onClose,
+  onDone,
+  notify,
+}: {
+  onClose: () => void;
+  onDone: () => void;
+  notify: (msg: string, type?: 'success' | 'error') => void;
+}) {
+  const [form, setForm] = useState({
+    code: '2026-T1',
+    name: 'Term 1 (Apr–Sep 2026)',
+    startDate: '2026-04-06',
+    endDate: '2026-09-28',
+    feeDueDate: '2026-05-15',
+    isActive: true,
+  });
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await apiRequest('/api/terms', { method: 'POST', body: JSON.stringify(form) });
+      onDone();
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Failed to create term', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      title="Add Academic Term"
+      icon={<Calendar size={17} color="#0f766e" />}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={saving} onClick={submit}>
+            {saving ? 'Saving...' : 'Create Term'}
+          </button>
+        </>
+      }
+    >
+      <form className="form-grid" onSubmit={submit}>
+        <div className="field">
+          <label>Term Code *</label>
+          <input className="input mono" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} required />
+        </div>
+        <div className="field">
+          <label>Fee Due Date *</label>
+          <input className="input mono" type="date" value={form.feeDueDate} onChange={(e) => setForm({ ...form, feeDueDate: e.target.value })} required />
+        </div>
+        <div className="field full">
+          <label>Term Name *</label>
+          <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+        </div>
+        <div className="field">
+          <label>Start Date *</label>
+          <input className="input mono" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required />
+        </div>
+        <div className="field">
+          <label>End Date *</label>
+          <input className="input mono" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} required />
         </div>
       </form>
     </Modal>
