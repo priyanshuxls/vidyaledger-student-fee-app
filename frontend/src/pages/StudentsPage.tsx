@@ -24,8 +24,8 @@ export function StudentsPage({
   const [creating, setCreating] = useState(false);
   const [statementId, setStatementId] = useState<string | null>(null);
 
-  const canWrite = role === 'admin' || role === 'accountant';
-  const canDelete = role === 'admin';
+  const canWrite = (role === 'admin' || role === 'owner') || role === 'accountant';
+  const canDelete = role === 'admin' || role === 'owner';
 
   const load = useCallback(() => {
     setLoading(true);

@@ -28,7 +28,7 @@ export function SchoolsPage({
   const [copiedId, setCopiedId] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [togglingId, setTogglingId] = useState('');
-  const isAdmin = role === 'admin';
+  const isAdmin = role === 'admin' || role === 'owner';
 
   const copyCode = async (code: string) => {
     try {

@@ -20,7 +20,9 @@ from .auth import (
     now_iso,
     require_role,
     resolve_school_id,
+    is_platform_admin,
     user_can_access_school,
+    user_owns_school,
     write_audit_log,
 )
 from .firebase_client import get_db
@@ -36,6 +38,7 @@ from .models import (
     PaymentRefund,
     RoleUpdate,
     SchoolCreate,
+    StaffInviteCreate,
     SchoolUpdate,
     StudentCreate,
     StudentUpdate,
@@ -183,7 +186,7 @@ def list_schools(user: dict = Depends(get_current_user)):
 
 
 @app.post("/api/schools", status_code=status.HTTP_201_CREATED)
-def create_school(body: SchoolCreate, user: dict = Depends(require_role("admin"))):
+def create_school(body: SchoolCreate, user: dict = Depends(require_role("admin", "owner"))):
     db = get_db()
     school_id = _slug_school_id(body.schoolCode)
     if list(db.collection("schools").where("schoolCode", "==", body.schoolCode).limit(1).stream()):
@@ -207,11 +210,20 @@ def create_school(body: SchoolCreate, user: dict = Depends(require_role("admin")
         "state": body.state.strip(),
         "academicYear": body.academicYear.strip(),
         "isActive": True,
+        "ownerUid": user.get("uid", ""),
+        "ownerEmail": user.get("email", ""),
         "createdAt": ts,
         "updatedAt": ts,
         "createdBy": user.get("email", ""),
     }
     ref.set(doc)
+    if not is_platform_admin(user):
+        u_ref = db.collection("users").document(user["uid"])
+        u_snap = u_ref.get()
+        cur_ids = list(((u_snap.to_dict() or {}).get("schoolIds") or [])) if u_snap.exists else []
+        if school_id not in cur_ids and "*" not in cur_ids:
+            cur_ids.append(school_id)
+            u_ref.update({"schoolIds": cur_ids, "updatedAt": ts})
     write_audit_log(
         db,
         "school",
@@ -242,13 +254,15 @@ def create_school(body: SchoolCreate, user: dict = Depends(require_role("admin")
 
 
 @app.patch("/api/schools/{school_id}")
-def update_school(school_id: str, body: SchoolUpdate, user: dict = Depends(require_role("admin"))):
+def update_school(school_id: str, body: SchoolUpdate, user: dict = Depends(require_role("admin", "owner"))):
     db = get_db()
     ref = db.collection("schools").document(school_id)
     snap = ref.get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="School not found.")
     current = snap.to_dict() or {}
+    if not user_owns_school(user, current):
+        raise HTTPException(status_code=403, detail="Only the school owner or platform admin can modify this school.")
     updates = {k: v for k, v in body.model_dump(exclude_none=True).items()}
     if not updates:
         return {**current, "id": school_id}
@@ -256,7 +270,8 @@ def update_school(school_id: str, body: SchoolUpdate, user: dict = Depends(requi
     was_active = bool(current.get("isActive", True))
     if "isActive" in updates and updates["isActive"] is False and was_active:
         all_schools = list(db.collection("schools").stream())
-        active_count = sum(1 for s in all_schools if bool((s.to_dict() or {}).get("isActive", True)))
+        scoped = all_schools if is_platform_admin(user) else [s for s in all_schools if (s.to_dict() or {}).get("ownerUid") == user.get("uid")]
+        active_count = sum(1 for s in scoped if bool((s.to_dict() or {}).get("isActive", True)))
         if active_count <= 1:
             raise HTTPException(
                 status_code=400,
@@ -289,12 +304,14 @@ def update_school(school_id: str, body: SchoolUpdate, user: dict = Depends(requi
 
 
 @app.post("/api/schools/{school_id}/seed")
-def seed_school(school_id: str, user: dict = Depends(require_role("admin"))):
+def seed_school(school_id: str, user: dict = Depends(require_role("admin", "owner"))):
     db = get_db()
     snap = db.collection("schools").document(school_id).get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="School not found.")
     data = snap.to_dict() or {}
+    if not user_owns_school(user, data):
+        raise HTTPException(status_code=403, detail="Only the school owner or platform admin can seed this school.")
     code = data.get("schoolCode", "SCH")
     if not bool(data.get("isActive", True)):
         raise HTTPException(
@@ -452,7 +469,7 @@ def list_departments(request: Request, user: dict = Depends(get_current_user)):
 
 
 @app.post("/api/departments", status_code=status.HTTP_201_CREATED)
-def create_department(request: Request, body: DepartmentCreate, user: dict = Depends(require_role("admin"))):
+def create_department(request: Request, body: DepartmentCreate, user: dict = Depends(require_role("admin", "owner"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     depts = _school_docs_map("departments", school_id)
@@ -473,7 +490,7 @@ def create_department(request: Request, body: DepartmentCreate, user: dict = Dep
 
 
 @app.patch("/api/departments/{dept_id}")
-def update_department(request: Request, dept_id: str, body: DepartmentUpdate, user: dict = Depends(require_role("admin"))):
+def update_department(request: Request, dept_id: str, body: DepartmentUpdate, user: dict = Depends(require_role("admin", "owner"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("departments").document(dept_id)
@@ -503,7 +520,7 @@ def list_terms(request: Request, user: dict = Depends(get_current_user)):
 
 
 @app.post("/api/terms", status_code=status.HTTP_201_CREATED)
-def create_term(request: Request, body: TermCreate, user: dict = Depends(require_role("admin"))):
+def create_term(request: Request, body: TermCreate, user: dict = Depends(require_role("admin", "owner"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     terms = _school_docs_map("academic_terms", school_id)
@@ -526,7 +543,7 @@ def create_term(request: Request, body: TermCreate, user: dict = Depends(require
 
 
 @app.patch("/api/terms/{term_id}")
-def update_term(request: Request, term_id: str, body: TermUpdate, user: dict = Depends(require_role("admin"))):
+def update_term(request: Request, term_id: str, body: TermUpdate, user: dict = Depends(require_role("admin", "owner"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("academic_terms").document(term_id)
@@ -577,7 +594,7 @@ def list_courses(request: Request, termId: Optional[str] = Query(default=None), 
 
 
 @app.post("/api/courses", status_code=status.HTTP_201_CREATED)
-def create_course(request: Request, body: CourseCreate, user: dict = Depends(require_role("admin"))):
+def create_course(request: Request, body: CourseCreate, user: dict = Depends(require_role("admin", "owner"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     dept_snap = db.collection("departments").document(body.departmentId).get()
@@ -604,7 +621,7 @@ def create_course(request: Request, body: CourseCreate, user: dict = Depends(req
 
 
 @app.patch("/api/courses/{course_id}")
-def update_course(request: Request, course_id: str, body: CourseUpdate, user: dict = Depends(require_role("admin"))):
+def update_course(request: Request, course_id: str, body: CourseUpdate, user: dict = Depends(require_role("admin", "owner"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("courses").document(course_id)
@@ -623,7 +640,7 @@ def update_course(request: Request, course_id: str, body: CourseUpdate, user: di
 
 
 @app.delete("/api/courses/{course_id}")
-def delete_course(request: Request, course_id: str, user: dict = Depends(require_role("admin"))):
+def delete_course(request: Request, course_id: str, user: dict = Depends(require_role("admin", "owner"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("courses").document(course_id)
@@ -780,7 +797,7 @@ def student_statement(request: Request, student_id: str, user: dict = Depends(ge
 
 
 @app.post("/api/students", status_code=status.HTTP_201_CREATED)
-def create_student(request: Request, body: StudentCreate, user: dict = Depends(require_role("admin", "accountant"))):
+def create_student(request: Request, body: StudentCreate, user: dict = Depends(require_role("admin", "owner", "accountant"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     dept_snap = db.collection("departments").document(body.departmentId).get()
@@ -813,7 +830,7 @@ def create_student(request: Request, body: StudentCreate, user: dict = Depends(r
 
 
 @app.patch("/api/students/{student_id}")
-def update_student(request: Request, student_id: str, body: StudentUpdate, user: dict = Depends(require_role("admin", "accountant"))):
+def update_student(request: Request, student_id: str, body: StudentUpdate, user: dict = Depends(require_role("admin", "owner", "accountant"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("students").document(student_id)
@@ -835,7 +852,7 @@ def update_student(request: Request, student_id: str, body: StudentUpdate, user:
 
 
 @app.delete("/api/students/{student_id}")
-def delete_student(request: Request, student_id: str, user: dict = Depends(require_role("admin"))):
+def delete_student(request: Request, student_id: str, user: dict = Depends(require_role("admin", "owner"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("students").document(student_id)
@@ -891,7 +908,7 @@ def list_enrollments(request: Request, termId: Optional[str] = Query(default=Non
 
 
 @app.post("/api/enrollments", status_code=status.HTTP_201_CREATED)
-def enroll_student(request: Request, body: EnrollmentCreate, user: dict = Depends(require_role("admin", "accountant"))):
+def enroll_student(request: Request, body: EnrollmentCreate, user: dict = Depends(require_role("admin", "owner", "accountant"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     stu_snap = db.collection("students").document(body.studentId).get()
@@ -998,7 +1015,7 @@ def enroll_student(request: Request, body: EnrollmentCreate, user: dict = Depend
 
 
 @app.patch("/api/enrollments/{enrollment_id}")
-def update_enrollment(request: Request, enrollment_id: str, body: EnrollmentUpdate, user: dict = Depends(require_role("admin", "accountant"))):
+def update_enrollment(request: Request, enrollment_id: str, body: EnrollmentUpdate, user: dict = Depends(require_role("admin", "owner", "accountant"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("enrollments").document(enrollment_id)
@@ -1073,7 +1090,7 @@ def list_invoices(
 
 
 @app.patch("/api/invoices/{invoice_id}")
-def update_invoice(request: Request, invoice_id: str, body: InvoiceUpdate, user: dict = Depends(require_role("admin", "accountant"))):
+def update_invoice(request: Request, invoice_id: str, body: InvoiceUpdate, user: dict = Depends(require_role("admin", "owner", "accountant"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("fee_invoices").document(invoice_id)
@@ -1165,7 +1182,7 @@ def list_payments(
 
 
 @app.post("/api/payments", status_code=status.HTTP_201_CREATED)
-def record_payment(request: Request, body: PaymentCreate, user: dict = Depends(require_role("admin", "accountant"))):
+def record_payment(request: Request, body: PaymentCreate, user: dict = Depends(require_role("admin", "owner", "accountant"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     inv_ref = db.collection("fee_invoices").document(body.invoiceId)
@@ -1238,7 +1255,7 @@ def record_payment(request: Request, body: PaymentCreate, user: dict = Depends(r
 
 
 @app.post("/api/payments/{payment_id}/refund")
-def refund_payment(request: Request, payment_id: str, body: PaymentRefund, user: dict = Depends(require_role("admin", "accountant"))):
+def refund_payment(request: Request, payment_id: str, body: PaymentRefund, user: dict = Depends(require_role("admin", "owner", "accountant"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     pay_ref = db.collection("payments").document(payment_id)
@@ -1427,7 +1444,7 @@ def get_report(
 # ---------------------------------------------------------------------------
 
 @app.get("/api/audit-logs")
-def list_audit_logs(request: Request, user: dict = Depends(require_role("admin", "accountant"))):
+def list_audit_logs(request: Request, user: dict = Depends(require_role("admin", "owner", "accountant"))):
     school_id = resolve_school_id(request, user)
     logs = list(_school_docs_map("audit_logs", school_id).values())
     logs.sort(key=lambda x: x.get("createdAt", ""), reverse=True)
@@ -1435,34 +1452,50 @@ def list_audit_logs(request: Request, user: dict = Depends(require_role("admin",
 
 
 @app.get("/api/users")
-def list_users(user: dict = Depends(require_role("admin"))):
+def list_users(user: dict = Depends(require_role("admin", "owner"))):
     db = get_db()
+    is_super = is_platform_admin(user)
+    owner_uid = user.get("uid", "")
     users = []
     for snap in db.collection("users").stream():
         d = snap.to_dict() or {}
         d["id"] = snap.id
         if "schoolIds" not in d:
             d["schoolIds"] = ["*"] if d.get("role") == "admin" else [DEFAULT_SCHOOL_ID]
-        users.append(d)
+        if is_super or snap.id == owner_uid or d.get("ownerUid") == owner_uid:
+            users.append(d)
     users.sort(key=lambda x: x.get("createdAt", ""))
     return users
 
 
 @app.patch("/api/users/{uid}/role")
-def update_user_role(uid: str, body: RoleUpdate, user: dict = Depends(require_role("admin"))):
+def update_user_role(uid: str, body: RoleUpdate, user: dict = Depends(require_role("admin", "owner"))):
     db = get_db()
+    is_super = is_platform_admin(user)
     target_ref = db.collection("users").document(uid)
     snap = target_ref.get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="User not found.")
     target = snap.to_dict() or {}
+
+    if not is_super:
+        if target.get("ownerUid") != user.get("uid") or uid == user.get("uid"):
+            raise HTTPException(status_code=403, detail="You can only manage employees invited to your schools.")
+        if body.role in ("admin", "owner"):
+            raise HTTPException(status_code=403, detail="Owners can only assign accountant or viewer roles.")
+        if body.schoolIds:
+            for sid in body.schoolIds:
+                s_snap = db.collection("schools").document(sid).get()
+                if not s_snap.exists or (s_snap.to_dict() or {}).get("ownerUid") != user.get("uid"):
+                    raise HTTPException(status_code=403, detail="Cannot assign a school you do not own.")
+
     if target.get("role") == "admin" and body.role != "admin":
         admins = list(db.collection("users").where("role", "==", "admin").stream())
         if len(admins) <= 1:
             raise HTTPException(status_code=400, detail="Cannot demote the last remaining administrator.")
     assigned_schools = body.schoolIds
     if assigned_schools is None:
-        assigned_schools = ["*"] if body.role == "admin" else (target.get("schoolIds") or [DEFAULT_SCHOOL_ID])
+        assigned_schools = ["*"] if body.role == "admin" else (target.get("schoolIds") or [])
     if body.role == "admin":
         assigned_schools = ["*"]
     updates = {"role": body.role, "schoolIds": assigned_schools, "updatedAt": now_iso()}
@@ -1472,15 +1505,83 @@ def update_user_role(uid: str, body: RoleUpdate, user: dict = Depends(require_ro
         "user",
         uid,
         "ROLE_CHANGE",
-        f"Changed role for {target.get('email', uid)} to {body.role} (schools: {', '.join(assigned_schools)}).",
+        f"Changed role for {target.get('email', uid)} to {body.role}.",
         user,
-        school_id=DEFAULT_SCHOOL_ID,
+        school_id=(assigned_schools[0] if assigned_schools and assigned_schools[0] != "*" else DEFAULT_SCHOOL_ID),
     )
     return {**target, **updates, "id": uid}
 
 
+@app.get("/api/invites")
+def list_invites(user: dict = Depends(require_role("admin", "owner"))):
+    db = get_db()
+    is_super = is_platform_admin(user)
+    items = []
+    for snap in db.collection("staff_invites").stream():
+        d = snap.to_dict() or {}
+        d["id"] = snap.id
+        if is_super or d.get("ownerUid") == user.get("uid"):
+            items.append(d)
+    items.sort(key=lambda x: x.get("createdAt", ""), reverse=True)
+    return items
+
+
+@app.post("/api/invites", status_code=status.HTTP_201_CREATED)
+def create_invite(body: StaffInviteCreate, user: dict = Depends(require_role("admin", "owner"))):
+    db = get_db()
+    email_lower = body.email.strip().lower()
+    if email_lower == user.get("email", "").lower():
+        raise HTTPException(status_code=400, detail="You cannot invite yourself.")
+    is_super = is_platform_admin(user)
+    valid_schools = []
+    for sid in body.schoolIds:
+        s_snap = db.collection("schools").document(sid).get()
+        if not s_snap.exists:
+            raise HTTPException(status_code=404, detail=f"School '{sid}' not found.")
+        if not is_super and (s_snap.to_dict() or {}).get("ownerUid") != user.get("uid"):
+            raise HTTPException(status_code=403, detail="You can only invite staff to schools you own.")
+        valid_schools.append(sid)
+
+    ref = db.collection("staff_invites").document(email_lower)
+    doc = {
+        "email": email_lower,
+        "role": body.role,
+        "schoolIds": sorted(set(valid_schools)),
+        "ownerUid": user.get("uid", ""),
+        "invitedBy": user.get("email", ""),
+        "status": "PENDING",
+        "createdAt": now_iso(),
+    }
+    ref.set(doc)
+    write_audit_log(
+        db,
+        "invite",
+        email_lower,
+        "STAFF_INVITED",
+        f"Invited {email_lower} as {body.role} for {len(valid_schools)} school(s).",
+        user,
+        school_id=valid_schools[0],
+    )
+    return {**doc, "id": email_lower}
+
+
+@app.delete("/api/invites/{email_key}")
+def delete_invite(email_key: str, user: dict = Depends(require_role("admin", "owner"))):
+    db = get_db()
+    key = email_key.strip().lower()
+    ref = db.collection("staff_invites").document(key)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="Invite not found.")
+    d = snap.to_dict() or {}
+    if not is_platform_admin(user) and d.get("ownerUid") != user.get("uid"):
+        raise HTTPException(status_code=403, detail="You can only revoke your own invites.")
+    ref.delete()
+    return {"deleted": True, "id": key}
+
+
 @app.post("/api/admin/seed")
-def trigger_seed(request: Request, user: dict = Depends(require_role("admin"))):
+def trigger_seed(request: Request, user: dict = Depends(require_role("admin", "owner"))):
     school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     snap = db.collection("schools").document(school_id).get()

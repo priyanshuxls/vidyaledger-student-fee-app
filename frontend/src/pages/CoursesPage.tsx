@@ -27,8 +27,8 @@ export function CoursesPage({
   const [showNewDept, setShowNewDept] = useState(false);
   const [showNewTerm, setShowNewTerm] = useState(false);
 
-  const canWrite = role === 'admin' || role === 'accountant';
-  const isAdmin = role === 'admin';
+  const canWrite = (role === 'admin' || role === 'owner') || role === 'accountant';
+  const isAdmin = role === 'admin' || role === 'owner';
 
   const load = useCallback(() => {
     setLoading(true);

@@ -3,7 +3,7 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   LayoutDashboard, Users, BookOpen, IndianRupee, FileSpreadsheet,
   ShieldCheck, History, LogOut, Menu, X, CheckCircle2, AlertCircle,
-  ExternalLink, Receipt, BarChart3, Lock, GraduationCap, Building2,
+  ExternalLink, Receipt, BarChart3, Lock, Building2,
 } from 'lucide-react';
 import {
   auth, ensureLocalhostOrigin, isEmbeddedFrame, signInWithGooglePopup, signOutUser,
@@ -168,8 +168,8 @@ export default function App() {
     { key: 'fees', label: 'Fee Invoices & Receipts', icon: <IndianRupee size={17} strokeWidth={1.9} />, visible: true, section: 'Billing' },
     { key: 'reports', label: 'Reports & Export', icon: <FileSpreadsheet size={17} strokeWidth={1.9} />, visible: true, section: 'Billing' },
     { key: 'schools', label: 'Schools & School IDs', icon: <Building2 size={17} strokeWidth={1.9} />, visible: true, section: 'Administration' },
-    { key: 'audit', label: 'Audit Log', icon: <History size={17} strokeWidth={1.9} />, visible: profile?.role === 'admin' || profile?.role === 'accountant', section: 'Administration' },
-    { key: 'roles', label: 'Team & Roles', icon: <ShieldCheck size={17} strokeWidth={1.9} />, visible: profile?.role === 'admin', section: 'Administration' },
+    { key: 'audit', label: 'Audit Log', icon: <History size={17} strokeWidth={1.9} />, visible: profile?.role === 'admin' || profile?.role === 'owner' || profile?.role === 'accountant', section: 'Administration' },
+    { key: 'roles', label: 'Team & Roles', icon: <ShieldCheck size={17} strokeWidth={1.9} />, visible: profile?.role === 'admin' || profile?.role === 'owner', section: 'Administration' },
   ];
 
   const initials = (profile?.displayName || fbUser?.email || 'U')
@@ -326,7 +326,7 @@ export default function App() {
               <span>
                 <strong>{activeSchool.name} ({activeSchool.schoolCode})</strong> is currently <strong>inactive (read-only)</strong>. Existing records and reports remain viewable, but new edits, enrollments, and payments are blocked.
               </span>
-              {profile.role === 'admin' && (
+              {(profile.role === 'admin' || profile.role === 'owner') && (
                 <button className="btn btn-secondary btn-sm" onClick={() => setPage('schools')}>
                   Manage Schools
                 </button>
@@ -387,7 +387,7 @@ export default function App() {
                   )}
                 </div>
                 <p style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                  The first verified Google account becomes Administrator and can immediately create new School IDs and assign staff access.
+                  New owners register their own isolated School ID on first sign-in, invite employees by email, and switch directly across all their branches.
                 </p>
               </section>
 
@@ -408,6 +408,31 @@ export default function App() {
                   <p>Monitor overdue aging buckets, assign Admin/Accountant/Viewer access per School ID, and export clean CSV reports anytime.</p>
                 </div>
               </div>
+            </div>
+          ) : schools.length === 0 ? (
+            <div>
+              <div style={{ marginBottom: 18 }}>
+                <h2 style={{ margin: '0 0 4px', fontSize: 19, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <Building2 size={19} color="#0f766e" /> Register Your First School
+                </h2>
+                <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-muted)' }}>
+                  You&apos;re signed in as <strong>{profile.email}</strong>. Create your own isolated School ID to become its Owner—then add employees and students anytime.
+                </p>
+              </div>
+              <SchoolsPage
+                schools={schools}
+                activeSchoolId={activeSchoolId}
+                role={profile.role}
+                onSelectSchool={(id) => {
+                  handleSelectSchool(id);
+                  setPage('dashboard');
+                }}
+                onRefreshSchools={async (preferId) => {
+                  await refreshSchools(preferId);
+                  setPage('dashboard');
+                }}
+                notify={notify}
+              />
             </div>
           ) : page === 'dashboard' ? (
             <DashboardPage key={`${activeSchoolId}-${selectedTerm}`} selectedTerm={selectedTerm} onNavigate={(p) => setPage(p as PageKey)} />
@@ -431,9 +456,9 @@ export default function App() {
             <FeesPage key={`${activeSchoolId}-${selectedTerm}`} role={profile.role} school={activeSchool} selectedTerm={selectedTerm} notify={notify} />
           ) : page === 'reports' ? (
             <ReportsPage key={`${activeSchoolId}-${selectedTerm}`} selectedTerm={selectedTerm} notify={notify} />
-          ) : page === 'audit' && (profile.role === 'admin' || profile.role === 'accountant') ? (
+          ) : page === 'audit' && (profile.role === 'admin' || profile.role === 'owner' || profile.role === 'accountant') ? (
             <AuditLogsPage key={activeSchoolId} notify={notify} />
-          ) : page === 'roles' && profile.role === 'admin' ? (
+          ) : page === 'roles' && (profile.role === 'admin' || profile.role === 'owner') ? (
             <RolesPage currentUser={profile} schools={schools} activeSchoolId={activeSchoolId} notify={notify} />
           ) : (
             <div className="alert-banner">

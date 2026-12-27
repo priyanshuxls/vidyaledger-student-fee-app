@@ -91,17 +91,17 @@ button, input, select, textarea {
 }
 
 .brand {
-  padding: 20px 18px 16px;
+  padding: 15px 16px 13px;
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .brand-mark {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   background: linear-gradient(135deg, #14b8a6 0%, #0f766e 100%);
   color: #ffffff;
   display: flex;
@@ -118,19 +118,19 @@ button, input, select, textarea {
 }
 
 .brand-sub {
-  font-size: 11px;
+  font-size: 10.5px;
   color: #94b2ae;
   letter-spacing: 0.02em;
 }
 
 .sidebar-school-pill {
-  margin: 12px 12px 2px;
-  padding: 9px 11px;
-  border-radius: 9px;
+  margin: 10px 12px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.05);
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   color: #e2ebe9;
 }
 
@@ -143,37 +143,44 @@ button, input, select, textarea {
 }
 
 .sidebar-school-code {
-  font-size: 10.5px;
+  font-size: 10px;
   color: #5eead4;
   font-family: var(--font-mono);
 }
 
 .nav-section {
-  padding: 12px;
+  padding: 8px 10px;
   flex: 1;
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.nav-section::-webkit-scrollbar {
+  display: none;
 }
 
 .nav-label {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #6b8a86;
-  padding: 12px 12px 6px;
+  padding: 9px 10px 4px;
 }
 
 .nav-item {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  margin-bottom: 2px;
+  gap: 9px;
+  padding: 7.5px 10px;
+  margin-bottom: 1px;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: #b7ccc9;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   text-align: left;
@@ -192,7 +199,7 @@ button, input, select, textarea {
 }
 
 .sidebar-footer {
-  padding: 14px 16px;
+  padding: 11px 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 

@@ -4,13 +4,19 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-RoleType = Literal["admin", "accountant", "viewer"]
+RoleType = Literal["admin", "owner", "accountant", "viewer"]
 StudentStatus = Literal["ACTIVE", "GRADUATED", "SUSPENDED", "WITHDRAWN"]
 EnrollmentStatus = Literal["ENROLLED", "COMPLETED", "DROPPED", "WAITLISTED"]
 InvoiceStatus = Literal["PENDING", "PARTIAL", "PAID", "OVERDUE", "CANCELLED"]
 PaymentMethod = Literal["UPI", "CARD", "BANK_TRANSFER", "CASH", "CHEQUE"]
 PaymentStatus = Literal["SUCCESS", "FAILED", "REFUNDED"]
 SchoolBoard = Literal["CBSE", "ICSE", "STATE_BOARD", "IB", "UNIVERSITY", "OTHER"]
+
+
+class StaffInviteCreate(BaseModel):
+    email: EmailStr
+    role: Literal["accountant", "viewer"] = "accountant"
+    schoolIds: List[str] = Field(min_length=1)
 
 
 class SchoolCreate(BaseModel):

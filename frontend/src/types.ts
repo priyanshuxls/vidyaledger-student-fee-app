@@ -1,5 +1,15 @@
-export type Role = 'admin' | 'accountant' | 'viewer';
+export type Role = 'admin' | 'owner' | 'accountant' | 'viewer';
 export type SchoolBoard = 'CBSE' | 'ICSE' | 'STATE_BOARD' | 'IB' | 'UNIVERSITY' | 'OTHER';
+
+export interface StaffInvite {
+  id: string;
+  email: string;
+  role: 'accountant' | 'viewer';
+  schoolIds: string[];
+  status: 'PENDING' | 'ACCEPTED';
+  invitedBy: string;
+  createdAt: string;
+}
 
 export interface School {
   id: string;

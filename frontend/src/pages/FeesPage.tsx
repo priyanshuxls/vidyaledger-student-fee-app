@@ -29,7 +29,7 @@ export function FeesPage({
   const [discountInv, setDiscountInv] = useState<FeeInvoice | null>(null);
   const [receipt, setReceipt] = useState<Payment | null>(null);
 
-  const canWrite = role === 'admin' || role === 'accountant';
+  const canWrite = (role === 'admin' || role === 'owner') || role === 'accountant';
 
   const load = useCallback(() => {
     setLoading(true);

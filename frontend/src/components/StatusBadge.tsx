@@ -23,8 +23,10 @@ const STATUS_CFG: Record<string, { cls: string; icon?: React.ReactNode }> = {
   DROPPED: { cls: 'badge-neutral', icon: <XCircle size={11} strokeWidth={2.2} /> },
   CANCELLED: { cls: 'badge-neutral', icon: <XCircle size={11} strokeWidth={2.2} /> },
   admin: { cls: 'badge-accent', icon: <ShieldCheck size={11} strokeWidth={2.2} /> },
+  owner: { cls: 'badge-accent', icon: <ShieldCheck size={11} strokeWidth={2.2} /> },
   accountant: { cls: 'badge-info', icon: <Calculator size={11} strokeWidth={2.2} /> },
   viewer: { cls: 'badge-neutral', icon: <Eye size={11} strokeWidth={2.2} /> },
+  ACCEPTED: { cls: 'badge-success', icon: <CheckCircle2 size={11} strokeWidth={2.2} /> },
 };
 
 export function StatusBadge({ value }: { value: string }) {
