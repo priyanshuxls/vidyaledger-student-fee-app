@@ -83,7 +83,12 @@ def user_can_access_school(user: dict, school_id: str) -> bool:
     return "*" in assigned or school_id in assigned
 
 
-def resolve_school_id(request: Request, user: dict, explicit: str | None = None) -> str:
+def resolve_school_id(
+    request: Request,
+    user: dict,
+    explicit: str | None = None,
+    require_active: bool = False,
+) -> str:
     requested = (explicit or request.headers.get("X-School-Id") or "").strip()
     if not requested:
         assigned = user.get("schoolIds") or []
@@ -96,6 +101,15 @@ def resolve_school_id(request: Request, user: dict, explicit: str | None = None)
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have access to this school.",
         )
+    if require_active:
+        db = get_db()
+        snap = db.collection("schools").document(requested).get()
+        if snap.exists and not bool((snap.to_dict() or {}).get("isActive", True)):
+            code = (snap.to_dict() or {}).get("schoolCode", requested)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"School {code} is currently inactive (read-only). Reactivate it from Schools & School IDs to make changes.",
+            )
     return requested
 
 

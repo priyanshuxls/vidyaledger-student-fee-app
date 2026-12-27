@@ -292,7 +292,7 @@ export default function App() {
                 >
                   {schools.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} ({s.schoolCode})
+                      {s.name} ({s.schoolCode}){s.isActive === false ? ' · Inactive' : ''}
                     </option>
                   ))}
                 </select>
@@ -321,6 +321,19 @@ export default function App() {
         </header>
 
         <main className="content">
+          {profile && activeSchool && activeSchool.isActive === false && page !== 'schools' && (
+            <div className="alert-banner" style={{ marginBottom: 16 }}>
+              <span>
+                <strong>{activeSchool.name} ({activeSchool.schoolCode})</strong> is currently <strong>inactive (read-only)</strong>. Existing records and reports remain viewable, but new edits, enrollments, and payments are blocked.
+              </span>
+              {profile.role === 'admin' && (
+                <button className="btn btn-secondary btn-sm" onClick={() => setPage('schools')}>
+                  Manage Schools
+                </button>
+              )}
+            </div>
+          )}
+
           {authError && (
             <div className="alert-banner error" style={{ marginBottom: 16 }}>
               <span>{authError}</span>

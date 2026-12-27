@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Building2, Plus, Copy, Check, Pencil, ArrowRight, Sparkles, MapPin, Phone, Mail,
+  Building2, Plus, Copy, Check, Pencil, ArrowRight, Sparkles, MapPin, Phone, Mail, Power, PowerOff,
 } from 'lucide-react';
 import { apiRequest } from '../api';
 import { formatINRCompact } from '../format';
@@ -26,6 +26,8 @@ export function SchoolsPage({
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<School | null>(null);
   const [copiedId, setCopiedId] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [togglingId, setTogglingId] = useState('');
   const isAdmin = role === 'admin';
 
   const copyCode = async (code: string) => {
@@ -52,6 +54,41 @@ export function SchoolsPage({
     }
   };
 
+  const toggleSchoolActive = async (s: School) => {
+    const nextActive = !s.isActive;
+    if (!nextActive) {
+      const ok = window.confirm(
+        `Deactivate ${s.name} (${s.schoolCode})?\n\nNo records will be deleted. The school becomes read-only until reactivated.`
+      );
+      if (!ok) return;
+    }
+    setTogglingId(s.id);
+    try {
+      await apiRequest<School>(`/api/schools/${s.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isActive: nextActive }),
+      });
+      notify(
+        nextActive
+          ? `${s.schoolCode} is now active`
+          : `${s.schoolCode} deactivated (read-only mode)`
+      );
+      onRefreshSchools(activeSchoolId);
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Unable to update school status', 'error');
+    } finally {
+      setTogglingId('');
+    }
+  };
+
+  const activeCount = schools.filter((s) => s.isActive !== false).length;
+  const inactiveCount = schools.length - activeCount;
+  const filteredSchools = schools.filter((s) => {
+    if (statusFilter === 'active') return s.isActive !== false;
+    if (statusFilter === 'inactive') return s.isActive === false;
+    return true;
+  });
+
   const totalStudents = schools.reduce((sum, s) => sum + (s.studentCount || 0), 0);
   const totalCollected = schools.reduce((sum, s) => sum + (s.totalCollected || 0), 0);
 
@@ -65,7 +102,7 @@ export function SchoolsPage({
             <span className="kpi-icon-plain"><Building2 size={17} /></span>
           </div>
           <div className="kpi-value">{schools.length}</div>
-          <div className="kpi-foot">Each with an isolated School ID &amp; ledger</div>
+          <div className="kpi-foot">{activeCount} active · {inactiveCount} inactive</div>
         </div>
         <div className="kpi-cell">
           <div className="kpi-top">
@@ -86,12 +123,18 @@ export function SchoolsPage({
       </div>
 
       <div className="toolbar">
-        <div>
-          <h2 style={{ fontSize: 15, fontWeight: 700 }}>Campus Directory &amp; School IDs</h2>
-          <p style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-            Create a unique School ID for each campus—students, invoices, receipts, and staff access stay completely separated.
-          </p>
+        <div className="tabs">
+          <button className={`tab ${statusFilter === 'all' ? 'active' : ''}`} onClick={() => setStatusFilter('all')}>
+            All ({schools.length})
+          </button>
+          <button className={`tab ${statusFilter === 'active' ? 'active' : ''}`} onClick={() => setStatusFilter('active')}>
+            Active ({activeCount})
+          </button>
+          <button className={`tab ${statusFilter === 'inactive' ? 'active' : ''}`} onClick={() => setStatusFilter('inactive')}>
+            Inactive ({inactiveCount})
+          </button>
         </div>
+
         {isAdmin && (
           <button className="btn btn-primary" onClick={() => setCreating(true)}>
             <Plus size={16} /> Create School ID
@@ -107,7 +150,7 @@ export function SchoolsPage({
                 <th>School ID</th>
                 <th>School Details</th>
                 <th>Board / Affiliation</th>
-                <th>Academic Year</th>
+                <th>Status</th>
                 <th className="right">Students</th>
                 <th className="right">Collected</th>
                 <th className="right">Outstanding</th>
@@ -115,13 +158,20 @@ export function SchoolsPage({
               </tr>
             </thead>
             <tbody>
-              {schools.map((s) => {
-                const isActive = s.id === activeSchoolId;
+              {filteredSchools.map((s) => {
+                const isSelected = s.id === activeSchoolId;
+                const isSchoolActive = s.isActive !== false;
                 return (
-                  <tr key={s.id} style={isActive ? { background: '#f2faf8' } : undefined}>
+                  <tr
+                    key={s.id}
+                    style={{
+                      background: isSelected ? '#f2faf8' : undefined,
+                      opacity: isSchoolActive ? 1 : 0.72,
+                    }}
+                  >
                     <td>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                        <span className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>
+                        <span className="mono" style={{ fontWeight: 700, color: isSchoolActive ? 'var(--accent)' : 'var(--text-muted)' }}>
                           {s.schoolCode}
                         </span>
                         <button
@@ -133,11 +183,9 @@ export function SchoolsPage({
                           {copiedId === s.schoolCode ? <Check size={12} color="#047857" /> : <Copy size={12} />}
                         </button>
                       </div>
-                      {isActive && (
-                        <div style={{ marginTop: 3 }}>
-                          <StatusBadge value="ACTIVE" />
-                        </div>
-                      )}
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                        AY {s.academicYear}{isSelected ? ' · Current' : ''}
+                      </div>
                     </td>
                     <td>
                       <div style={{ fontWeight: 700 }}>{s.name}</div>
@@ -167,7 +215,9 @@ export function SchoolsPage({
                         </div>
                       )}
                     </td>
-                    <td className="mono">{s.academicYear}</td>
+                    <td>
+                      <StatusBadge value={isSchoolActive ? 'ACTIVE' : 'INACTIVE'} />
+                    </td>
                     <td className="right mono">{s.studentCount ?? 0}</td>
                     <td className="right mono" style={{ color: 'var(--success)', fontWeight: 600 }}>
                       {formatINRCompact(s.totalCollected)}
@@ -177,21 +227,32 @@ export function SchoolsPage({
                     </td>
                     <td className="right">
                       <div style={{ display: 'inline-flex', gap: 5 }}>
-                        {!isActive && (
+                        {!isSelected && (
                           <button
-                            className="btn btn-primary btn-sm"
+                            className="btn btn-secondary btn-sm"
                             onClick={() => onSelectSchool(s.id)}
                           >
-                            Switch <ArrowRight size={12} />
+                            {isSchoolActive ? 'Switch' : 'View'} <ArrowRight size={12} />
                           </button>
                         )}
-                        {isAdmin && (s.studentCount ?? 0) === 0 && (
+                        {isAdmin && isSchoolActive && (s.studentCount ?? 0) === 0 && (
                           <button
                             className="btn btn-secondary btn-sm"
                             title="Load starter Indian classes & students"
                             onClick={() => seedSchool(s)}
                           >
                             <Sparkles size={12} /> Seed
+                          </button>
+                        )}
+                        {isAdmin && (
+                          <button
+                            className={`btn btn-sm ${isSchoolActive ? 'btn-danger' : 'btn-primary'}`}
+                            title={isSchoolActive ? 'Deactivate school (read-only)' : 'Reactivate school'}
+                            disabled={togglingId === s.id}
+                            onClick={() => toggleSchoolActive(s)}
+                          >
+                            {isSchoolActive ? <PowerOff size={12} /> : <Power size={12} />}
+                            {togglingId === s.id ? '...' : isSchoolActive ? 'Deactivate' : 'Activate'}
                           </button>
                         )}
                         {isAdmin && (
@@ -208,11 +269,13 @@ export function SchoolsPage({
                   </tr>
                 );
               })}
-              {!schools.length && (
+              {!filteredSchools.length && (
                 <tr>
                   <td colSpan={8} className="empty-state">
                     <Building2 size={22} />
-                    No schools registered yet.
+                    {statusFilter === 'all'
+                      ? 'No schools registered yet.'
+                      : `No ${statusFilter} schools found.`}
                   </td>
                 </tr>
               )}

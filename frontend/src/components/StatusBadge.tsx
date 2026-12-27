@@ -1,11 +1,12 @@
 import React from 'react';
 import {
   CheckCircle2, Clock, AlertTriangle, XCircle, RotateCcw,
-  ShieldCheck, Calculator, Eye, GraduationCap, BookOpen,
+  ShieldCheck, Calculator, Eye, GraduationCap, BookOpen, PauseCircle,
 } from 'lucide-react';
 
 const STATUS_CFG: Record<string, { cls: string; icon?: React.ReactNode }> = {
   ACTIVE: { cls: 'badge-success', icon: <CheckCircle2 size={11} strokeWidth={2.2} /> },
+  INACTIVE: { cls: 'badge-neutral', icon: <PauseCircle size={11} strokeWidth={2.2} /> },
   PAID: { cls: 'badge-success', icon: <CheckCircle2 size={11} strokeWidth={2.2} /> },
   SUCCESS: { cls: 'badge-success', icon: <CheckCircle2 size={11} strokeWidth={2.2} /> },
   COMPLETED: { cls: 'badge-success', icon: <CheckCircle2 size={11} strokeWidth={2.2} /> },

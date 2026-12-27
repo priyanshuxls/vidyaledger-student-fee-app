@@ -248,19 +248,43 @@ def update_school(school_id: str, body: SchoolUpdate, user: dict = Depends(requi
     snap = ref.get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="School not found.")
+    current = snap.to_dict() or {}
     updates = {k: v for k, v in body.model_dump(exclude_none=True).items()}
-    if updates:
-        updates["updatedAt"] = now_iso()
-        ref.update(updates)
-        write_audit_log(
-            db,
-            "school",
-            school_id,
-            "SCHOOL_UPDATED",
-            f"Updated school profile {(snap.to_dict() or {}).get('schoolCode', school_id)}",
-            user,
-            school_id=school_id,
-        )
+    if not updates:
+        return {**current, "id": school_id}
+
+    was_active = bool(current.get("isActive", True))
+    if "isActive" in updates and updates["isActive"] is False and was_active:
+        all_schools = list(db.collection("schools").stream())
+        active_count = sum(1 for s in all_schools if bool((s.to_dict() or {}).get("isActive", True)))
+        if active_count <= 1:
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot deactivate the last remaining active school.",
+            )
+
+    updates["updatedAt"] = now_iso()
+    ref.update(updates)
+    code = current.get("schoolCode", school_id)
+    name = updates.get("name", current.get("name", code))
+
+    if "isActive" in updates and updates["isActive"] != was_active:
+        action = "SCHOOL_ACTIVATED" if updates["isActive"] else "SCHOOL_DEACTIVATED"
+        verb = "Activated" if updates["isActive"] else "Deactivated (read-only)"
+        summary = f"{verb} school {code} — {name}"
+    else:
+        action = "SCHOOL_UPDATED"
+        summary = f"Updated school profile {code} — {name}"
+
+    write_audit_log(
+        db,
+        "school",
+        school_id,
+        action,
+        summary,
+        user,
+        school_id=school_id,
+    )
     return {**(ref.get().to_dict() or {}), "id": school_id}
 
 
@@ -270,7 +294,13 @@ def seed_school(school_id: str, user: dict = Depends(require_role("admin"))):
     snap = db.collection("schools").document(school_id).get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="School not found.")
-    code = (snap.to_dict() or {}).get("schoolCode", "SCH")
+    data = snap.to_dict() or {}
+    code = data.get("schoolCode", "SCH")
+    if not bool(data.get("isActive", True)):
+        raise HTTPException(
+            status_code=403,
+            detail=f"School {code} is currently inactive (read-only). Reactivate it before loading sample data.",
+        )
     return seed_sample_data(user, school_id=school_id, school_code=code, force=False)
 
 
@@ -423,7 +453,7 @@ def list_departments(request: Request, user: dict = Depends(get_current_user)):
 
 @app.post("/api/departments", status_code=status.HTTP_201_CREATED)
 def create_department(request: Request, body: DepartmentCreate, user: dict = Depends(require_role("admin"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     depts = _school_docs_map("departments", school_id)
     if any(d.get("code") == body.code for d in depts.values()):
@@ -444,7 +474,7 @@ def create_department(request: Request, body: DepartmentCreate, user: dict = Dep
 
 @app.patch("/api/departments/{dept_id}")
 def update_department(request: Request, dept_id: str, body: DepartmentUpdate, user: dict = Depends(require_role("admin"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("departments").document(dept_id)
     snap = ref.get()
@@ -474,7 +504,7 @@ def list_terms(request: Request, user: dict = Depends(get_current_user)):
 
 @app.post("/api/terms", status_code=status.HTTP_201_CREATED)
 def create_term(request: Request, body: TermCreate, user: dict = Depends(require_role("admin"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     terms = _school_docs_map("academic_terms", school_id)
     if any(t.get("code") == body.code for t in terms.values()):
@@ -497,7 +527,7 @@ def create_term(request: Request, body: TermCreate, user: dict = Depends(require
 
 @app.patch("/api/terms/{term_id}")
 def update_term(request: Request, term_id: str, body: TermUpdate, user: dict = Depends(require_role("admin"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("academic_terms").document(term_id)
     snap = ref.get()
@@ -548,7 +578,7 @@ def list_courses(request: Request, termId: Optional[str] = Query(default=None), 
 
 @app.post("/api/courses", status_code=status.HTTP_201_CREATED)
 def create_course(request: Request, body: CourseCreate, user: dict = Depends(require_role("admin"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     dept_snap = db.collection("departments").document(body.departmentId).get()
     if not dept_snap.exists or ((dept_snap.to_dict() or {}).get("schoolId") or DEFAULT_SCHOOL_ID) != school_id:
@@ -575,7 +605,7 @@ def create_course(request: Request, body: CourseCreate, user: dict = Depends(req
 
 @app.patch("/api/courses/{course_id}")
 def update_course(request: Request, course_id: str, body: CourseUpdate, user: dict = Depends(require_role("admin"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("courses").document(course_id)
     snap = ref.get()
@@ -594,7 +624,7 @@ def update_course(request: Request, course_id: str, body: CourseUpdate, user: di
 
 @app.delete("/api/courses/{course_id}")
 def delete_course(request: Request, course_id: str, user: dict = Depends(require_role("admin"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("courses").document(course_id)
     snap = ref.get()
@@ -751,7 +781,7 @@ def student_statement(request: Request, student_id: str, user: dict = Depends(ge
 
 @app.post("/api/students", status_code=status.HTTP_201_CREATED)
 def create_student(request: Request, body: StudentCreate, user: dict = Depends(require_role("admin", "accountant"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     dept_snap = db.collection("departments").document(body.departmentId).get()
     if not dept_snap.exists or ((dept_snap.to_dict() or {}).get("schoolId") or DEFAULT_SCHOOL_ID) != school_id:
@@ -784,7 +814,7 @@ def create_student(request: Request, body: StudentCreate, user: dict = Depends(r
 
 @app.patch("/api/students/{student_id}")
 def update_student(request: Request, student_id: str, body: StudentUpdate, user: dict = Depends(require_role("admin", "accountant"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("students").document(student_id)
     snap = ref.get()
@@ -806,7 +836,7 @@ def update_student(request: Request, student_id: str, body: StudentUpdate, user:
 
 @app.delete("/api/students/{student_id}")
 def delete_student(request: Request, student_id: str, user: dict = Depends(require_role("admin"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("students").document(student_id)
     snap = ref.get()
@@ -862,7 +892,7 @@ def list_enrollments(request: Request, termId: Optional[str] = Query(default=Non
 
 @app.post("/api/enrollments", status_code=status.HTTP_201_CREATED)
 def enroll_student(request: Request, body: EnrollmentCreate, user: dict = Depends(require_role("admin", "accountant"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     stu_snap = db.collection("students").document(body.studentId).get()
     crs_snap = db.collection("courses").document(body.courseId).get()
@@ -969,7 +999,7 @@ def enroll_student(request: Request, body: EnrollmentCreate, user: dict = Depend
 
 @app.patch("/api/enrollments/{enrollment_id}")
 def update_enrollment(request: Request, enrollment_id: str, body: EnrollmentUpdate, user: dict = Depends(require_role("admin", "accountant"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("enrollments").document(enrollment_id)
     snap = ref.get()
@@ -1044,7 +1074,7 @@ def list_invoices(
 
 @app.patch("/api/invoices/{invoice_id}")
 def update_invoice(request: Request, invoice_id: str, body: InvoiceUpdate, user: dict = Depends(require_role("admin", "accountant"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     ref = db.collection("fee_invoices").document(invoice_id)
     snap = ref.get()
@@ -1136,7 +1166,7 @@ def list_payments(
 
 @app.post("/api/payments", status_code=status.HTTP_201_CREATED)
 def record_payment(request: Request, body: PaymentCreate, user: dict = Depends(require_role("admin", "accountant"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     inv_ref = db.collection("fee_invoices").document(body.invoiceId)
     pay_ref = db.collection("payments").document()
@@ -1209,7 +1239,7 @@ def record_payment(request: Request, body: PaymentCreate, user: dict = Depends(r
 
 @app.post("/api/payments/{payment_id}/refund")
 def refund_payment(request: Request, payment_id: str, body: PaymentRefund, user: dict = Depends(require_role("admin", "accountant"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     pay_ref = db.collection("payments").document(payment_id)
 
@@ -1451,7 +1481,7 @@ def update_user_role(uid: str, body: RoleUpdate, user: dict = Depends(require_ro
 
 @app.post("/api/admin/seed")
 def trigger_seed(request: Request, user: dict = Depends(require_role("admin"))):
-    school_id = resolve_school_id(request, user)
+    school_id = resolve_school_id(request, user, require_active=True)
     db = get_db()
     snap = db.collection("schools").document(school_id).get()
     code = (snap.to_dict() or {}).get("schoolCode", "SCH-VPS-001") if snap.exists else "SCH-VPS-001"
